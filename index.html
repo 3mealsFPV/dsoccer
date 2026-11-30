@@ -1,0 +1,2890 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Class 20 Drone Soccer 3D Simulator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #090c10;
+            font-family: 'Inter', sans-serif;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .font-mono-tech {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        #canvas-mount canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+            touch-action: none;
+        }
+        .scrollable-menu,
+        .scrollable-menu * {
+            touch-action: pan-y !important;
+            -webkit-overflow-scrolling: touch !important;
+        }
+        :fullscreen .scrollable-menu,
+        :-webkit-full-screen .scrollable-menu {
+            touch-action: pan-y !important;
+            -webkit-overflow-scrolling: touch !important;
+        }
+        .scrollable-menu::-webkit-scrollbar {
+            width: 5px;
+        }
+        .scrollable-menu::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.75);
+            border-radius: 9999px;
+        }
+        .scrollable-menu::-webkit-scrollbar-thumb {
+            background: rgba(34, 211, 238, 0.65);
+            border-radius: 9999px;
+        }
+        .gimbal-well {
+            background: radial-gradient(circle at 50% 45%, #161d29 0%, #0b0f17 72%, #06080d 100%);
+            box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.85), 0 1px 0 rgba(148, 163, 184, 0.16);
+        }
+        .gimbal-knob {
+            background: radial-gradient(circle at 35% 30%, #f8fafc 0%, #cbd5e1 45%, #64748b 100%);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.75), inset 0 1px 2px rgba(255, 255, 255, 0.9);
+            transition: transform 0.03s linear;
+        }
+    </style>
+</head>
+<body class="flex flex-col h-[100dvh] w-screen overflow-hidden select-none text-slate-100">
+
+    <!-- TOP / MAIN 3D VIEWPORT -->
+    <div id="viewport-container" class="relative w-full h-[64%] min-h-0 bg-[#0b0e14] overflow-hidden">
+        <div id="canvas-mount" class="w-full h-full"></div>
+
+        <!-- FPV 18-DEGREE UPTILT CROSSHAIR & ARTIFICIAL HORIZON -->
+        <div id="fpv-crosshair" class="hidden pointer-events-none absolute inset-0 flex items-center justify-center z-10">
+            <div class="relative w-44 h-44 flex items-center justify-center">
+                <div id="fpv-horizon-line" class="w-40 h-[1.5px] bg-cyan-400/65 shadow-[0_0_8px_rgba(34,211,238,0.85)]"></div>
+                <div class="absolute w-3 h-3 rounded-full border-2 border-amber-400"></div>
+                <div class="absolute top-2 text-[9px] font-mono-tech text-cyan-300/85 tracking-widest">FPV +18°</div>
+            </div>
+        </div>
+
+        <!-- TOP OSD HUD BAR -->
+        <div class="absolute top-2 left-2 right-2 z-20 flex flex-wrap items-start justify-between gap-1.5 pointer-events-none">
+            <!-- Left Title, START Button & Striker / Match Status -->
+            <div class="flex flex-col gap-1 pointer-events-auto max-w-[60%] sm:max-w-none">
+                <div class="flex items-center gap-1.5 bg-slate-950/85 backdrop-blur-md border border-slate-800/90 px-2.5 py-1 rounded-lg shadow-lg">
+                    <span id="title-team-dot" class="w-2 h-2 rounded-full bg-rose-500 shrink-0"></span>
+                    <span class="font-mono-tech font-extrabold text-[10px] sm:text-xs tracking-wider text-slate-100 truncate">CLASS 20 // DRONE SOCCER</span>
+                    <button id="btn-start-match" class="ml-1 px-2.5 py-0.5 rounded bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-mono-tech font-extrabold text-[10px] sm:text-xs tracking-wider shadow-[0_0_12px_rgba(16,185,129,0.55)] transition cursor-pointer">▶ START</button>
+                </div>
+                <div id="striker-status-bar" class="flex items-center gap-1.5 bg-slate-950/75 backdrop-blur-md border border-slate-800/80 px-2 py-0.5 rounded-lg text-[9px] sm:text-[10px]">
+                    <span id="striker-badge" class="px-1.5 py-0.2 rounded bg-amber-500/20 border border-amber-400/50 text-amber-300 font-mono-tech font-bold">GROUNDED</span>
+                    <span id="striker-hint" class="text-slate-300 truncate">Press START (or Space/Enter) to launch</span>
+                </div>
+            </div>
+
+            <!-- Right Scoreboard & Camera/Flight Controls -->
+            <div class="flex flex-col items-end gap-1 pointer-events-auto">
+                <!-- Scoreboard Pill -->
+                <div class="flex items-center gap-2 bg-slate-950/85 backdrop-blur-md border border-slate-800 px-2.5 py-1 rounded-lg shadow-lg font-mono-tech">
+                    <div class="flex flex-col items-end leading-none">
+                        <div class="flex items-center gap-1 text-rose-400 font-extrabold text-xs sm:text-sm">
+                            <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                            <span id="score-red">0</span>
+                        </div>
+                        <span id="meta-red" class="text-[8px] text-slate-400 mt-0.5">G:0 P:0 (-0)</span>
+                    </div>
+                    <div class="flex flex-col items-center px-1.5 border-x border-slate-800">
+                        <span id="match-clock" class="text-[11px] sm:text-xs font-bold text-amber-300 leading-none">03:00</span>
+                        <span id="clock-label" class="text-[8px] text-slate-400 tracking-widest leading-tight">PAUSED</span>
+                    </div>
+                    <div class="flex flex-col items-start leading-none">
+                        <div class="flex items-center gap-1 text-sky-400 font-extrabold text-xs sm:text-sm">
+                            <span id="score-blue">0</span>
+                            <span class="w-2 h-2 rounded-full bg-sky-500"></span>
+                        </div>
+                        <span id="meta-blue" class="text-[8px] text-slate-400 mt-0.5">G:0 P:0 (-0)</span>
+                    </div>
+                </div>
+
+                <!-- Camera & Utility Buttons Row -->
+                <div class="flex flex-wrap items-center justify-end gap-1">
+                    <button id="btn-cam-los" class="px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-slate-700 bg-slate-900/80 text-slate-300 hover:border-cyan-400 transition shadow">LOS FIXED</button>
+                    <button id="btn-cam-chase" class="px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-cyan-400/60 bg-cyan-500/25 text-cyan-200 transition shadow">CHASE</button>
+                    <button id="btn-cam-fpv" class="px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-slate-700 bg-slate-900/80 text-slate-300 hover:border-cyan-400 transition shadow">FPV CAM</button>
+                    <button id="btn-flight-mode" class="px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-amber-500/50 bg-amber-500/20 text-amber-200 hover:bg-amber-500/30 transition shadow">ANGLE</button>
+                    <button id="btn-radio-toggle" class="px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-cyan-500/50 bg-cyan-500/20 text-cyan-300 hover:bg-cyan-500/30 transition shadow">RADIO: ON</button>
+                    <button id="btn-slowmo" class="px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-slate-700 bg-slate-900/80 text-slate-300 hover:border-purple-400 transition shadow">1.0x</button>
+                    <button id="btn-audio" class="px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-slate-700 bg-slate-900/80 text-slate-300 hover:border-emerald-400 transition shadow">SFX: ON</button>
+
+                    <!-- DEMO Dropdown Anchor -->
+                    <div class="relative">
+                        <button id="btn-demo-menu" class="px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-indigo-500/60 bg-indigo-500/25 text-indigo-200 hover:bg-indigo-500/35 transition shadow">DEMO ▾</button>
+                        <div id="demo-submenu" class="hidden scrollable-menu absolute right-0 mt-1 w-64 max-h-[46dvh] overflow-y-auto overscroll-contain bg-slate-950/95 backdrop-blur-md border border-slate-700 rounded-xl shadow-2xl z-50 divide-y divide-slate-800/80">
+                            <div class="sticky top-0 bg-slate-900/95 px-3 py-1.5 text-[9px] font-mono-tech font-bold text-cyan-300 tracking-wider">5-STEP STICK &amp; FLIGHT DEMOS</div>
+                            <button data-demo="throttle" class="w-full text-left px-3 py-2 text-[11px] hover:bg-cyan-500/20 text-slate-200 flex flex-col">
+                                <span class="font-bold text-cyan-300">1. Throttle (Climb / Descend)</span>
+                                <span class="text-[9px] text-slate-400">0% → +100% (1s) → -100% (2s) → 0% (1s)</span>
+                            </button>
+                            <button data-demo="yaw" class="w-full text-left px-3 py-2 text-[11px] hover:bg-cyan-500/20 text-slate-200 flex flex-col">
+                                <span class="font-bold text-cyan-300">2. Yaw (Rotate Right / Left)</span>
+                                <span class="text-[9px] text-slate-400">0% → +100% (1s) → -100% (2s) → 0% (1s)</span>
+                            </button>
+                            <button data-demo="pitch" class="w-full text-left px-3 py-2 text-[11px] hover:bg-amber-500/20 text-slate-200 flex flex-col">
+                                <span class="font-bold text-amber-300">3. Pitch (Forward / Back)</span>
+                                <span class="text-[9px] text-slate-400">0% → +100% (1s) → -100% (2s) → 0% (1s)</span>
+                            </button>
+                            <button data-demo="roll" class="w-full text-left px-3 py-2 text-[11px] hover:bg-amber-500/20 text-slate-200 flex flex-col">
+                                <span class="font-bold text-amber-300">4. Roll (Right / Left)</span>
+                                <span class="text-[9px] text-slate-400">0% → +100% (1s) → -100% (2s) → 0% (1s)</span>
+                            </button>
+                            <button data-demo="gatepass" class="w-full text-left px-3 py-2 text-[11px] hover:bg-emerald-500/20 text-slate-200 flex flex-col">
+                                <span class="font-bold text-emerald-300">5. Goal Pass Through</span>
+                                <span class="text-[9px] text-slate-400">100% Pitch forward at 1.80m through Far Goal</span>
+                            </button>
+                            <button data-demo="stop" class="w-full text-left px-3 py-2 text-[11px] font-bold text-rose-400 hover:bg-rose-500/20">
+                                ■ Stop Demo
+                            </button>
+                        </div>
+                    </div>
+
+                    <button id="btn-open-rules" class="px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-slate-600 bg-slate-900/90 text-slate-200 hover:border-cyan-400 transition shadow">⚙ SETUP</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- COMPACT SIDE ANNOUNCEMENT CARD FOR DEMONSTRATIONS -->
+        <div id="demo-banner" class="hidden absolute bottom-11 left-2 sm:left-3 z-20 pointer-events-auto max-w-[215px] sm:max-w-[250px] bg-slate-950/88 backdrop-blur-md border border-indigo-500/50 rounded-xl px-2.5 py-1.5 shadow-xl">
+            <div class="flex items-center justify-between gap-2">
+                <span id="demo-banner-title" class="font-mono-tech font-extrabold text-[9px] sm:text-[10px] text-indigo-300 uppercase tracking-wider truncate">DEMO ACTIVE</span>
+                <button id="btn-stop-demo-inline" class="px-1.5 py-0.2 rounded bg-rose-500/25 border border-rose-400/50 text-rose-200 font-mono-tech text-[9px] font-bold hover:bg-rose-500/40">STOP</button>
+            </div>
+            <p id="demo-banner-desc" class="text-[9px] sm:text-[10px] text-slate-300 leading-tight mt-0.5">Stick sequence running...</p>
+        </div>
+
+        <!-- COMPACT NON-OBSTRUCTING TOP-EDGE GOAL / PENALTY PILL OVERLAY -->
+        <div id="goal-banner" class="hidden pointer-events-none absolute top-14 sm:top-16 left-1/2 -translate-x-1/2 z-30 max-w-[92vw]">
+            <div class="bg-slate-950/88 backdrop-blur-md border border-cyan-400/80 px-3.5 py-1.5 rounded-full shadow-xl flex items-center gap-2.5 text-center">
+                <span id="goal-title" class="font-mono-tech font-extrabold text-xs sm:text-sm text-cyan-300 tracking-wider whitespace-nowrap">GOAL SCORED!</span>
+                <span class="text-slate-600">•</span>
+                <span id="goal-sub" class="text-[10px] sm:text-xs text-slate-200 font-medium truncate">Cross midfield to re-arm</span>
+            </div>
+        </div>
+
+        <!-- CENTERED & COMPACT OSD DUAL-STICK INDICATORS (70% OPACITY WHEN RADIO IS HIDDEN) -->
+        <div id="osd-stick-overlay" class="hidden pointer-events-none absolute bottom-16 sm:bottom-20 left-1/2 -translate-x-1/2 z-10 flex items-center justify-center gap-6 sm:gap-10">
+            <!-- Left Stick OSD Indicator -->
+            <div class="flex flex-col items-center opacity-70">
+                <div class="relative w-24 h-24 rounded-full border border-cyan-400/60 bg-slate-950/40 flex items-center justify-center shadow-lg">
+                    <div class="absolute w-full h-[1px] bg-cyan-400/50"></div>
+                    <div class="absolute h-full w-[1px] bg-cyan-400/50"></div>
+                    <span class="absolute top-1 text-[7px] font-mono-tech text-cyan-200">THR+</span>
+                    <div id="osd-pip-left" class="w-3 h-3 rounded-full bg-cyan-300 shadow-[0_0_10px_rgba(34,211,238,0.95)]"></div>
+                </div>
+                <span class="text-[8px] font-mono-tech text-cyan-200/90 mt-0.5">L: THR / YAW</span>
+            </div>
+
+            <!-- Right Stick OSD Indicator -->
+            <div class="flex flex-col items-center opacity-70">
+                <div class="relative w-24 h-24 rounded-full border border-amber-400/60 bg-slate-950/40 flex items-center justify-center shadow-lg">
+                    <div class="absolute w-full h-[1px] bg-amber-400/50"></div>
+                    <div class="absolute h-full w-[1px] bg-amber-400/50"></div>
+                    <span class="absolute top-1 text-[7px] font-mono-tech text-amber-200">FWD</span>
+                    <span class="absolute bottom-1 text-[7px] font-mono-tech text-amber-200">BCK</span>
+                    <span class="absolute left-1.5 text-[7px] font-mono-tech text-amber-200">L</span>
+                    <span class="absolute right-1.5 text-[7px] font-mono-tech text-amber-200">R</span>
+                    <div id="osd-pip-right" class="w-3 h-3 rounded-full bg-amber-300 shadow-[0_0_10px_rgba(251,191,36,0.95)]"></div>
+                </div>
+                <span class="text-[8px] font-mono-tech text-amber-200/90 mt-0.5">R: PIT / ROL</span>
+            </div>
+        </div>
+
+        <!-- BOTTOM TELEMETRY & QUICK MODE STRIP -->
+        <div class="absolute bottom-1.5 left-2 right-2 z-20 flex flex-wrap items-center justify-between gap-1 pointer-events-none">
+            <div class="flex items-center gap-2 bg-slate-950/85 backdrop-blur-md border border-slate-800 px-2.5 py-1 rounded-lg font-mono-tech text-[9px] sm:text-[11px] pointer-events-auto">
+                <span>THR: <strong id="tel-thr" class="text-cyan-300">50%</strong></span>
+                <span>YAW: <strong id="tel-yaw" class="text-cyan-300">0%</strong></span>
+                <span>PIT: <strong id="tel-pit" class="text-amber-300">0%</strong></span>
+                <span>ROL: <strong id="tel-rol" class="text-amber-300">0%</strong></span>
+                <span class="hidden sm:inline text-slate-400">| ALT: <strong id="tel-alt" class="text-emerald-300">0.10m</strong></span>
+                <span id="zoom-indicator" class="text-slate-400">| ZOOM: <strong id="tel-zoom" class="text-indigo-300">1.00x</strong></span>
+                <span id="orbit-indicator" class="hidden text-slate-400">| VIEW: <strong id="tel-view" class="text-sky-300">ORBIT</strong></span>
+            </div>
+
+            <div class="flex items-center gap-1 pointer-events-auto">
+                <button id="mode-match" class="px-2 py-1 rounded bg-cyan-500/25 border border-cyan-400/60 text-cyan-200 font-mono-tech text-[10px] sm:text-xs font-bold transition">3v3</button>
+                <button id="mode-drill" class="px-2 py-1 rounded bg-slate-900/85 border border-slate-700 text-slate-300 hover:border-cyan-400 font-mono-tech text-[10px] sm:text-xs font-bold transition">60s DRILL</button>
+                <button id="mode-training" class="px-2 py-1 rounded bg-slate-900/85 border border-slate-700 text-slate-300 hover:border-cyan-400 font-mono-tech text-[10px] sm:text-xs font-bold transition">TRAINING</button>
+                <button id="quick-hover" class="px-2 py-1 rounded bg-indigo-500/25 hover:bg-indigo-500/40 border border-indigo-400/50 text-indigo-200 font-mono-tech text-[10px] sm:text-xs font-bold transition">HOVER</button>
+                <button id="quick-radio" class="px-2 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/50 text-cyan-200 font-mono-tech text-[10px] sm:text-xs font-bold transition">HIDE RADIO</button>
+                <button id="quick-reset" class="px-2 py-1 rounded bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-slate-200 font-mono-tech text-[10px] sm:text-xs font-bold transition">RESET</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- BOTTOM CONTROL DECK: MODE 2 RADIOMISTER VIRTUAL CONTROLLER -->
+    <div id="radio-deck" class="w-full h-[36%] shrink-0 bg-[#090c10] border-t border-slate-800 flex items-center justify-center p-2 sm:p-3 relative z-20">
+        <div class="w-full max-w-4xl h-full bg-gradient-to-b from-slate-900 via-slate-950 to-black border border-slate-700/90 rounded-2xl shadow-2xl px-3 sm:px-6 py-2 flex items-center justify-between gap-2 sm:gap-5">
+
+            <!-- LEFT GIMBAL: THROTTLE & YAW -->
+            <div class="flex flex-col items-center justify-center h-full">
+                <span class="text-[9px] sm:text-[10px] font-mono-tech font-bold text-cyan-300 tracking-wider mb-1">THROTTLE / YAW</span>
+                <div id="gimbal-left" class="gimbal-well relative w-28 h-28 sm:w-36 sm:h-36 rounded-full border-2 border-slate-700 flex items-center justify-center cursor-grab active:cursor-grabbing">
+                    <div class="absolute w-full h-[1px] bg-slate-700/70 pointer-events-none"></div>
+                    <div class="absolute h-full w-[1px] bg-slate-700/70 pointer-events-none"></div>
+                    <span class="absolute top-1.5 text-[8px] font-mono-tech text-slate-400 pointer-events-none">THR+</span>
+                    <span class="absolute bottom-1.5 text-[8px] font-mono-tech text-slate-400 pointer-events-none">THR-</span>
+                    <span class="absolute left-2 text-[8px] font-mono-tech text-slate-400 pointer-events-none">YAW-</span>
+                    <span class="absolute right-2 text-[8px] font-mono-tech text-slate-400 pointer-events-none">YAW+</span>
+                    <div id="stick-left" class="gimbal-knob w-9 h-9 sm:w-11 sm:h-11 rounded-full border-2 border-cyan-400 flex items-center justify-center pointer-events-none">
+                        <div class="w-2.5 h-2.5 rounded-full bg-cyan-500"></div>
+                    </div>
+                </div>
+                <span class="text-[8px] font-mono-tech text-slate-500 mt-1">W/S + A/D</span>
+            </div>
+
+            <!-- CENTER RADIOMISTER // M2 TELEMETRY LCD -->
+            <div class="flex-1 max-w-xs h-full max-h-44 bg-[#071318] border-2 border-slate-700 rounded-xl p-2 sm:p-3 flex flex-col justify-between shadow-inner">
+                <div class="flex items-center justify-between border-b border-cyan-900/60 pb-1">
+                    <span class="font-mono-tech font-extrabold text-[10px] sm:text-xs text-cyan-400 tracking-wider">RADIOMISTER // M2</span>
+                    <span id="lcd-arm-badge" class="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 font-mono-tech text-[9px] font-bold">STANDBY</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-1.5 my-1 font-mono-tech text-[9px] sm:text-[10px]">
+                    <div class="bg-slate-900/90 border border-slate-800 rounded px-2 py-1">
+                        <div class="text-slate-400 text-[8px]">FLIGHT</div>
+                        <div id="lcd-mode" class="text-amber-300 font-bold">ANGLE</div>
+                    </div>
+                    <div class="bg-slate-900/90 border border-slate-800 rounded px-2 py-1">
+                        <div class="text-slate-400 text-[8px]">INPUT</div>
+                        <div id="lcd-gp" class="text-cyan-300 font-bold truncate">TOUCH / KB</div>
+                    </div>
+                </div>
+
+                <!-- M1-M4 Motor Output Bars -->
+                <div class="space-y-1 font-mono-tech text-[8px] sm:text-[9px]">
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-5 text-slate-400">M1</span>
+                        <div class="flex-1 h-1.5 bg-slate-900 rounded-full overflow-hidden">
+                            <div id="bar-m1" class="h-full bg-cyan-400 transition-all duration-75" style="width: 0%"></div>
+                        </div>
+                        <span class="w-5 text-slate-400">M2</span>
+                        <div class="flex-1 h-1.5 bg-slate-900 rounded-full overflow-hidden">
+                            <div id="bar-m2" class="h-full bg-cyan-400 transition-all duration-75" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-5 text-slate-400">M3</span>
+                        <div class="flex-1 h-1.5 bg-slate-900 rounded-full overflow-hidden">
+                            <div id="bar-m3" class="h-full bg-amber-400 transition-all duration-75" style="width: 0%"></div>
+                        </div>
+                        <span class="w-5 text-slate-400">M4</span>
+                        <div class="flex-1 h-1.5 bg-slate-900 rounded-full overflow-hidden">
+                            <div id="bar-m4" class="h-full bg-amber-400 transition-all duration-75" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RIGHT GIMBAL: PITCH & ROLL -->
+            <div class="flex flex-col items-center justify-center h-full">
+                <span class="text-[9px] sm:text-[10px] font-mono-tech font-bold text-amber-300 tracking-wider mb-1">PITCH / ROLL</span>
+                <div id="gimbal-right" class="gimbal-well relative w-28 h-28 sm:w-36 sm:h-36 rounded-full border-2 border-slate-700 flex items-center justify-center cursor-grab active:cursor-grabbing">
+                    <div class="absolute w-full h-[1px] bg-slate-700/70 pointer-events-none"></div>
+                    <div class="absolute h-full w-[1px] bg-slate-700/70 pointer-events-none"></div>
+                    <span class="absolute top-1.5 text-[8px] font-mono-tech text-slate-400 pointer-events-none">FWD</span>
+                    <span class="absolute bottom-1.5 text-[8px] font-mono-tech text-slate-400 pointer-events-none">BCK</span>
+                    <span class="absolute left-2 text-[8px] font-mono-tech text-slate-400 pointer-events-none">ROL-</span>
+                    <span class="absolute right-2 text-[8px] font-mono-tech text-slate-400 pointer-events-none">ROL+</span>
+                    <div id="stick-right" class="gimbal-knob w-9 h-9 sm:w-11 sm:h-11 rounded-full border-2 border-amber-400 flex items-center justify-center pointer-events-none">
+                        <div class="w-2.5 h-2.5 rounded-full bg-amber-500"></div>
+                    </div>
+                </div>
+                <span class="text-[8px] font-mono-tech text-slate-500 mt-1">ARROW KEYS</span>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- FULLSCREEN-SAFE 4-SECTION MATCH SETUP & RULES DRAWER -->
+    <div id="rules-drawer" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+        <div id="rules-card" class="scrollable-menu w-full max-w-2xl max-h-[86dvh] overflow-y-auto overscroll-contain bg-slate-950 border border-slate-700 rounded-2xl shadow-2xl p-4 sm:p-5 text-slate-200">
+            <!-- Modal Header -->
+            <div class="sticky top-0 z-10 bg-slate-950/95 backdrop-blur-md flex items-center justify-between border-b border-slate-800 pb-2.5 mb-3">
+                <div>
+                    <h2 class="font-mono-tech font-extrabold text-sm sm:text-base text-cyan-300">CLASS 20 // MATCH SETUP</h2>
+                    <p class="text-[11px] text-slate-400">4.0m × 8.0m × 3.0m Indoor Netted Arena • 30cm / 50cm Circular Goals at 1.80m</p>
+                </div>
+                <button type="button" id="btn-close-rules" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 font-mono-tech text-xs font-bold text-slate-200">✕ CLOSE</button>
+            </div>
+
+            <div class="space-y-3.5 text-xs leading-relaxed">
+                <!-- SECTION 1: MATCH MODE, SET DURATION & SCORE LIMIT -->
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-2.5">
+                    <div class="font-mono-tech font-bold text-cyan-300 tracking-wide">1. MATCH MODE, SET DURATION &amp; SCORE LIMIT</div>
+
+                    <div>
+                        <div class="text-[10px] font-mono-tech text-slate-400 mb-1">GAME FORMAT</div>
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <button type="button" data-rule-mode="match" class="rule-btn py-1.5 px-2 rounded-lg bg-cyan-500/25 border border-cyan-400/60 font-mono-tech font-bold text-[10px] sm:text-[11px] text-cyan-200">3v3</button>
+                            <button type="button" data-rule-mode="drill" class="rule-btn py-1.5 px-2 rounded-lg bg-slate-800 border border-slate-700 font-mono-tech font-bold text-[10px] sm:text-[11px] text-slate-300">60s DRILL</button>
+                            <button type="button" data-rule-mode="training" class="rule-btn py-1.5 px-2 rounded-lg bg-slate-800 border border-slate-700 font-mono-tech font-bold text-[10px] sm:text-[11px] text-slate-300">TRAINING</button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <div class="text-[10px] font-mono-tech text-slate-400 mb-1">SET TIMER</div>
+                            <div class="grid grid-cols-4 gap-1">
+                                <button type="button" data-rule-time="60" class="rule-btn py-1.5 px-1 rounded-lg bg-slate-800 border border-slate-700 font-mono-tech font-bold text-[10px] text-slate-300">60s</button>
+                                <button type="button" data-rule-time="120" class="rule-btn py-1.5 px-1 rounded-lg bg-slate-800 border border-slate-700 font-mono-tech font-bold text-[10px] text-slate-300">120s</button>
+                                <button type="button" data-rule-time="180" class="rule-btn py-1.5 px-1 rounded-lg bg-cyan-500/25 border border-cyan-400/60 font-mono-tech font-bold text-[10px] text-cyan-200">180s</button>
+                                <button type="button" data-rule-time="0" class="rule-btn py-1.5 px-1 rounded-lg bg-slate-800 border border-slate-700 font-mono-tech font-bold text-[10px] text-slate-300">∞ FREE</button>
+                            </div>
+                        </div>
+                        <div>
+                        <div class="text-[10px] font-mono-tech text-slate-400 mb-1">STICK SENSITIVITY / EXPO (PLAYER ONLY)</div>
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <button type="button" data-rule-expo="0.3" class="rule-btn py-1.5 px-2 rounded-lg bg-slate-800 border border-slate-700 font-mono-tech font-bold text-[10px] text-slate-300">SMOOTH (30%)</button>
+                            <button type="button" data-rule-expo="0.6" class="rule-btn py-1.5 px-2 rounded-lg bg-cyan-500/25 border border-cyan-400/60 font-mono-tech font-bold text-[10px] text-cyan-200">NORMAL (60%)</button>
+                            <button type="button" data-rule-expo="1.1" class="rule-btn py-1.5 px-2 rounded-lg bg-slate-800 border border-slate-700 font-mono-tech font-bold text-[10px] text-slate-300">PRO (110%)</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SECTION 2: TEAM SIDE, PLAYER ROLE & AI SKILL -->
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-2.5">
+                    <div class="font-mono-tech font-bold text-amber-300 tracking-wide">2. TEAM SIDE (COLOR), PLAYER ROLE &amp; AI DIFFICULTY</div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <div class="text-[10px] font-mono-tech text-slate-400 mb-1">PLAYER TEAM COLOR</div>
+                            <div class="grid grid-cols-2 gap-1.5">
+                                <button type="button" data-rule-team="red" class="rule-btn py-1.5 px-2 rounded-lg bg-rose-500/25 border border-rose-400/60 font-mono-tech font-bold text-[11px] text-rose-200">● RED TEAM</button>
+                                <button type="button" data-rule-team="blue" class="rule-btn py-1.5 px-2 rounded-lg bg-slate-800 border border-slate-700 font-mono-tech font-bold text-[11px] text-slate-300">● BLUE TEAM</button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="text-[10px] font-mono-tech text-slate-400 mb-1">AI PILOT SKILL</div>
+                            <div class="grid grid-cols-3 gap-1">
+                                <button type="button" data-rule-ai="rookie" class="rule-btn py-1.5 px-1 rounded-lg bg-slate-800 border border-slate-700 font-mono-tech font-bold text-[10px] text-slate-300">ROOKIE</button>
+                                <button type="button" data-rule-ai="club" class="rule-btn py-1.5 px-1 rounded-lg bg-amber-500/25 border border-amber-400/60 font-mono-tech font-bold text-[10px] text-amber-200">NORMAL</button>
+                                <button type="button" data-rule-ai="pro" class="rule-btn py-1.5 px-1 rounded-lg bg-slate-800 border border-slate-700 font-mono-tech font-bold text-[10px] text-slate-300">PRO</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="text-[10px] font-mono-tech text-slate-400 mb-1">PLAYER POSITION / ROLE (3v3)</div>
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <button type="button" data-rule-role="striker" class="rule-btn py-1.5 px-2 rounded-lg bg-amber-500/25 border border-amber-400/60 font-mono-tech font-bold text-[10px] sm:text-[11px] text-amber-200">STRIKER (SCORER)</button>
+                            <button type="button" data-rule-role="defender" class="rule-btn py-1.5 px-2 rounded-lg bg-slate-800 border border-slate-700 font-mono-tech font-bold text-[10px] sm:text-[11px] text-slate-300">DEFENDER (BLOCK)</button>
+                            <button type="button" data-rule-role="keeper" class="rule-btn py-1.5 px-2 rounded-lg bg-slate-800 border border-slate-700 font-mono-tech font-bold text-[10px] sm:text-[11px] text-slate-300">KEEPER (RING)</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SECTION 3: SCORING, PENALTIES & MIDFIELD RE-ARM RULES -->
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-2">
+                    <div class="font-mono-tech font-bold text-emerald-300 tracking-wide">3. CLASS 20 SCORING, PENALTIES &amp; MIDFIELD RE-ARM</div>
+
+                    <div>
+                        <div class="text-[10px] font-mono-tech text-slate-400 mb-1">STRIKER RE-ARM RULE AFTER GOAL</div>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <button type="button" data-rule-rearm="midfield" class="rule-btn py-1.5 px-2 rounded-lg bg-emerald-500/25 border border-emerald-400/60 font-mono-tech font-bold text-[10px] sm:text-[11px] text-emerald-200">MIDFIELD RESET (OFFICIAL)</button>
+                            <button type="button" data-rule-rearm="continuous" class="rule-btn py-1.5 px-2 rounded-lg bg-slate-800 border border-slate-700 font-mono-tech font-bold text-[10px] sm:text-[11px] text-slate-300">CONTINUOUS SCORING</button>
+                        </div>
+                    </div>
+
+                    <ul class="list-disc list-inside text-slate-300 space-y-1 text-[11px]">
+                        <li><strong>Pre-Start Grid &amp; Launch:</strong> All drones rest on the ground at Z = ±2.50m until <strong>START</strong> is pressed, launching the countdown timer and AI pilots.</li>
+                        <li><strong>AI Striker Decoy &amp; Rush:</strong> AI Strikers feint/decoy laterally and vertically to draw defenders/keepers away, hold briefly, and rush the 30cm goal ring as soon as the corridor clears.</li>
+                        <li><strong>Complete Pass-Through &amp; Penalties:</strong> Front-to-back complete pass-through scores +1. Rim bumps incur no penalty; partial pass-through reversals or opposite-direction entries incur +1 penalty, deducting <code class="text-rose-300">Math.round(0.8 × penalties)</code>.</li>
+                    </ul>
+                </div>
+
+                <!-- SECTION 4: FLIGHT CONTROLLER & MODE 2 RADIOMISTER SETUP -->
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-2.5">
+                    <div class="font-mono-tech font-bold text-purple-300 tracking-wide">4. FLIGHT CONTROLLER &amp; MODE 2 RADIOMISTER SETUP</div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <div class="text-[10px] font-mono-tech text-slate-400 mb-1">STABILIZATION MODE</div>
+                            <div class="grid grid-cols-2 gap-1.5">
+                                <button type="button" data-rule-flight="angle" class="rule-btn py-1.5 px-2 rounded-lg bg-purple-500/25 border border-purple-400/60 font-mono-tech font-bold text-[10px] text-purple-200">ANGLE (SELF-LEVEL)</button>
+                                <button type="button" data-rule-flight="acro" class="rule-btn py-1.5 px-2 rounded-lg bg-slate-800 border border-slate-700 font-mono-tech font-bold text-[10px] text-slate-300">ACRO (RATE)</button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="text-[10px] font-mono-tech text-slate-400 mb-1">VERTICAL ALTITUDE-HOLD PID</div>
+                            <div class="grid grid-cols-2 gap-1.5">
+                                <button type="button" data-rule-althold="on" class="rule-btn py-1.5 px-2 rounded-lg bg-cyan-500/25 border border-cyan-400/60 font-mono-tech font-bold text-[10px] text-cyan-200">PID LOCK (50% THR)</button>
+                                <button type="button" data-rule-althold="off" class="rule-btn py-1.5 px-2 rounded-lg bg-slate-800 border border-slate-700 font-mono-tech font-bold text-[10px] text-slate-300">MANUAL THROTTLE</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="text-[10px] font-mono-tech text-slate-400 mb-1">STICK SENSITIVITY / EXPO</div>
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <button type="button" data-rule-expo="0.5" class="rule-btn py-1.5 px-2 rounded-lg bg-slate-800 border border-slate-700 font-mono-tech font-bold text-[10px] text-slate-300">SMOOTH (50%)</button>
+                            <button type="button" data-rule-expo="1.0" class="rule-btn py-1.5 px-2 rounded-lg bg-cyan-500/25 border border-cyan-400/60 font-mono-tech font-bold text-[10px] text-cyan-200">STANDARD (100%)</button>
+                            <button type="button" data-rule-expo="1.35" class="rule-btn py-1.5 px-2 rounded-lg bg-slate-800 border border-slate-700 font-mono-tech font-bold text-[10px] text-slate-300">PRO (135%)</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ACTION FOOTER -->
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <button type="button" id="btn-reset-rules-defaults" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-mono-tech font-bold text-xs text-slate-300">RESET DEFAULTS</button>
+                    <button type="button" id="btn-apply-rules" class="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-mono-tech font-extrabold text-xs shadow-lg">APPLY &amp; RESTART SET</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- END OF MATCH / DRILL SUMMARY MODAL -->
+    <div id="end-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-slate-950 border border-slate-700 rounded-2xl p-5 text-center shadow-2xl space-y-4">
+            <div class="font-mono-tech text-xs text-cyan-400 uppercase tracking-widest">SET COMPLETE</div>
+            <h3 id="end-winner-text" class="font-mono-tech font-extrabold text-2xl text-white">RED TEAM WINS!</h3>
+            <div class="flex items-center justify-center gap-6 py-2 bg-slate-900 rounded-xl border border-slate-800 font-mono-tech">
+                <div>
+                    <div class="text-[10px] text-rose-400">RED NET</div>
+                    <div id="end-score-red" class="text-2xl font-extrabold text-rose-400">0</div>
+                    <div id="end-breakdown-red" class="text-[9px] text-slate-400">0 Goals • 0 Pen (-0)</div>
+                </div>
+                <div class="text-slate-600 text-xl font-bold">:</div>
+                <div>
+                    <div class="text-[10px] text-sky-400">BLUE NET</div>
+                    <div id="end-score-blue" class="text-2xl font-extrabold text-sky-400">0</div>
+                    <div id="end-breakdown-blue" class="text-[9px] text-slate-400">0 Goals • 0 Pen (-0)</div>
+                </div>
+            </div>
+            <button id="btn-play-again" class="w-full py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-mono-tech font-extrabold text-sm shadow-lg">PLAY NEW SET</button>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. SIMULATION STATE & CLASS 20 ARENA CONFIGURATION
+        // =========================================================================
+        const simConfig = {
+            matchStarted: false,    // False on load/reset: drones stay grounded and timer paused until START is clicked
+            mode: 'match',          // 'match' (3v3) | 'drill' (60s Drill) | 'training' (Training)
+            cameraMode: 'chase',    // Default 'chase' ('chase' | 'los' | 'fpv')
+            flightMode: 'angle',    // 'angle' | 'acro'
+            timeScale: 1.0,
+            audioEnabled: true,
+            radioVisible: true,
+            scoreRed: 0,
+            scoreBlue: 0,
+            rawGoalsRed: 0,
+            rawGoalsBlue: 0,
+            penaltiesRed: 0,
+            penaltiesBlue: 0,
+            setDuration: 180,
+            timeRemaining: 180,
+            drillElapsed: 0,
+            scoreLimit: 0,
+            playerTeam: 'red',      // 'red' | 'blue' (pure color swap on near side)
+            playerRole: 'striker',  // 'striker' | 'defender' | 'keeper'
+            aiSkill: 'club',        // 'rookie' | 'club' | 'pro'
+            rearmRule: 'midfield',  // 'midfield' | 'continuous'
+            altHoldEnabled: true,
+            controlExpo: 0.6,       // 0.30 (Smooth 30%) | 0.60 (Normal 60%) | 1.10 (Pro 110%) — player only
+            matchEnded: false,
+            activeDemo: null,
+            demoElapsed: 0,
+            demoStartPos: new THREE.Vector3(0, 1.80, -1.0),
+            demoStartYaw: 0
+        };
+
+        const controlState = {
+            throttle: 0.5,
+            yaw: 0,
+            pitch: 0,
+            roll: 0
+        };
+
+        const ARENA = {
+            width: 4.0,
+            length: 8.0,
+            height: 3.0,
+            halfW: 2.0,
+            halfL: 4.0,
+            goalY: 1.80,
+            goalZNear: -3.10,
+            goalZFar: 3.10,
+            goalInnerR: 0.15,   // 30cm inner opening
+            goalOuterR: 0.25,   // 50cm outer ring
+            goalTubeR: 0.05,
+            droneRadius: 0.10,  // 20cm spherical cage
+            groundY: 0.10       // Resting height on floor
+        };
+
+        function getSideTeamColor(side) {
+            const pTeam = simConfig.playerTeam;
+            if (side === 'near') return pTeam;
+            return pTeam === 'red' ? 'blue' : 'red';
+        }
+
+        // =========================================================================
+        // 2. PROCEDURAL WEB AUDIO ENGINE & SCORE DEDUCTION HELPER
+        // =========================================================================
+        let audioCtx = null;
+        let motorOsc1 = null;
+        let motorOsc2 = null;
+        let motorGain = null;
+
+        function initAudio() {
+            if (audioCtx) return;
+            try {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContext();
+                motorOsc1 = audioCtx.createOscillator();
+                motorOsc2 = audioCtx.createOscillator();
+                motorGain = audioCtx.createGain();
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.value = 420;
+
+                motorOsc1.type = 'sawtooth';
+                motorOsc2.type = 'triangle';
+                motorOsc1.frequency.value = 140;
+                motorOsc2.frequency.value = 282;
+                motorGain.gain.value = 0.0;
+
+                motorOsc1.connect(filter);
+                motorOsc2.connect(filter);
+                filter.connect(motorGain);
+                motorGain.connect(audioCtx.destination);
+
+                motorOsc1.start();
+                motorOsc2.start();
+            } catch (e) {}
+        }
+
+        function updateMotorAudio(avgThrottle) {
+            if (!audioCtx || !motorGain || !simConfig.audioEnabled || !simConfig.matchStarted) {
+                if (motorGain && audioCtx) motorGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
+                return;
+            }
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const baseFreq = 115 + avgThrottle * 175;
+            motorOsc1.frequency.setTargetAtTime(baseFreq, audioCtx.currentTime, 0.04);
+            motorOsc2.frequency.setTargetAtTime(baseFreq * 2.02, audioCtx.currentTime, 0.04);
+            motorGain.gain.setTargetAtTime(0.018 + avgThrottle * 0.028, audioCtx.currentTime, 0.05);
+        }
+
+        function playBumpSound(intensity = 1.0) {
+            if (!audioCtx || !simConfig.audioEnabled) return;
+            try {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(140 + Math.min(1, intensity) * 80, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(48, audioCtx.currentTime + 0.12);
+                gain.gain.setValueAtTime(Math.min(0.14, 0.04 + intensity * 0.06), audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.13);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.14);
+            } catch (e) {}
+        }
+
+        function playGoalHorn() {
+            if (!audioCtx || !simConfig.audioEnabled) return;
+            try {
+                [220, 277.18, 329.63, 440].forEach((freq, i) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, audioCtx.currentTime + i * 0.06);
+                    gain.gain.setValueAtTime(0.09, audioCtx.currentTime + i * 0.06);
+                    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.65 + i * 0.06);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(audioCtx.currentTime + i * 0.06);
+                    osc.stop(audioCtx.currentTime + 0.7 + i * 0.06);
+                });
+            } catch (e) {}
+        }
+
+        function playPenaltyBuzzer() {
+            if (!audioCtx || !simConfig.audioEnabled) return;
+            try {
+                [165, 130.81].forEach((freq, i) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(freq, audioCtx.currentTime + i * 0.14);
+                    gain.gain.setValueAtTime(0.11, audioCtx.currentTime + i * 0.14);
+                    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.34 + i * 0.14);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(audioCtx.currentTime + i * 0.14);
+                    osc.stop(audioCtx.currentTime + 0.36 + i * 0.14);
+                });
+            } catch (e) {}
+        }
+
+        function recomputeTeamScores() {
+            const redDeduct = Math.round(0.8 * simConfig.penaltiesRed);
+            const blueDeduct = Math.round(0.8 * simConfig.penaltiesBlue);
+            simConfig.scoreRed = Math.max(0, simConfig.rawGoalsRed - redDeduct);
+            simConfig.scoreBlue = Math.max(0, simConfig.rawGoalsBlue - blueDeduct);
+        }
+
+        // =========================================================================
+        // 3. THREE.JS SCENE, RENDERER, LIGHTS & 4m x 8m x 3m ARENA
+        // =========================================================================
+        const viewportEl = document.getElementById('viewport-container');
+        const canvasMount = document.getElementById('canvas-mount');
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0b0e14);
+        scene.fog = new THREE.FogExp2(0x0b0e14, 0.022);
+
+        const camera = new THREE.PerspectiveCamera(54, 16 / 9, 0.08, 120);
+        camera.position.set(0, 1.35, -4.3);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.15;
+        canvasMount.appendChild(renderer.domElement);
+
+        const hemiLight = new THREE.HemisphereLight(0xf1f5f9, 0x1e293b, 1.05);
+        hemiLight.position.set(0, ARENA.height + 2, 0);
+        scene.add(hemiLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 1.25);
+        dirLight.position.set(3.5, 6.5, -2.5);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        dirLight.shadow.camera.near = 0.5;
+        dirLight.shadow.camera.far = 22;
+        const dCam = 5.5;
+        dirLight.shadow.camera.left = -dCam;
+        dirLight.shadow.camera.right = dCam;
+        dirLight.shadow.camera.top = dCam;
+        dirLight.shadow.camera.bottom = -dCam;
+        scene.add(dirLight);
+
+        const nearGoalLight = new THREE.PointLight(0xf43f5e, 1.4, 4.5);
+        nearGoalLight.position.set(0, ARENA.goalY, ARENA.goalZNear);
+        scene.add(nearGoalLight);
+
+        const farGoalLight = new THREE.PointLight(0x38bdf8, 1.4, 4.5);
+        farGoalLight.position.set(0, ARENA.goalY, ARENA.goalZFar);
+        scene.add(farGoalLight);
+
+        function createNetTexture(repeatX, repeatY, colorHex = '#cbd5e1') {
+            const c = document.createElement('canvas');
+            c.width = 128;
+            c.height = 128;
+            const ctx = c.getContext('2d');
+            ctx.clearRect(0, 0, 128, 128);
+            ctx.strokeStyle = colorHex;
+            ctx.lineWidth = 2.0;
+            const step = 16;
+            ctx.beginPath();
+            for (let x = 0; x <= 128; x += step) {
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, 128);
+            }
+            for (let y = 0; y <= 128; y += step) {
+                ctx.moveTo(0, y);
+                ctx.lineTo(128, y);
+            }
+            ctx.stroke();
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(repeatX, repeatY);
+            tex.anisotropy = 4;
+            return tex;
+        }
+
+        function createCourtFloorTexture(nearTeamColor = 'red') {
+            const c = document.createElement('canvas');
+            c.width = 512;
+            c.height = 1024;
+            const ctx = c.getContext('2d');
+
+            ctx.fillStyle = '#141c2b';
+            ctx.fillRect(0, 0, 512, 1024);
+
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+            ctx.lineWidth = 2;
+            for (let i = 0; i <= 8; i++) {
+                const gx = (i / 8) * 512;
+                ctx.beginPath();
+                ctx.moveTo(gx, 0);
+                ctx.lineTo(gx, 1024);
+                ctx.stroke();
+            }
+            for (let j = 0; j <= 16; j++) {
+                const gy = (j / 16) * 1024;
+                ctx.beginPath();
+                ctx.moveTo(0, gy);
+                ctx.lineTo(512, gy);
+                ctx.stroke();
+            }
+
+            ctx.strokeStyle = 'rgba(241, 245, 249, 0.65)';
+            ctx.lineWidth = 6;
+            ctx.strokeRect(14, 14, 484, 996);
+
+            ctx.strokeStyle = 'rgba(226, 232, 240, 0.55)';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(14, 512);
+            ctx.lineTo(498, 512);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(256, 512, 68, 0, Math.PI * 2);
+            ctx.stroke();
+
+            const nearStroke = nearTeamColor === 'red' ? 'rgba(244, 63, 94, 0.78)' : 'rgba(56, 189, 248, 0.78)';
+            const farStroke = nearTeamColor === 'red' ? 'rgba(56, 189, 248, 0.78)' : 'rgba(244, 63, 94, 0.78)';
+
+            ctx.save();
+            ctx.setLineDash([12, 8]);
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = nearStroke;
+            ctx.beginPath();
+            ctx.moveTo(24, 192);
+            ctx.lineTo(488, 192);
+            ctx.stroke();
+
+            ctx.strokeStyle = farStroke;
+            ctx.beginPath();
+            ctx.moveTo(24, 832);
+            ctx.lineTo(488, 832);
+            ctx.stroke();
+            ctx.restore();
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.anisotropy = 4;
+            return tex;
+        }
+
+        const arenaGroup = new THREE.Group();
+        scene.add(arenaGroup);
+
+        let floorMeshRef = null;
+        let nearGoalMeshes = null;
+        let farGoalMeshes = null;
+
+        function buildArena() {
+            const floorGeo = new THREE.PlaneGeometry(ARENA.width, ARENA.length);
+            const floorMat = new THREE.MeshStandardMaterial({
+                map: createCourtFloorTexture(getSideTeamColor('near')),
+                roughness: 0.72,
+                metalness: 0.1
+            });
+            floorMeshRef = new THREE.Mesh(floorGeo, floorMat);
+            floorMeshRef.rotation.x = -Math.PI / 2;
+            floorMeshRef.receiveShadow = true;
+            arenaGroup.add(floorMeshRef);
+
+            const sideWallNetMat = new THREE.MeshBasicMaterial({
+                map: createNetTexture(16, 6, '#cbd5e1'),
+                transparent: true,
+                opacity: 0.42,
+                side: THREE.DoubleSide,
+                depthWrite: false
+            });
+            const endWallNetMat = new THREE.MeshBasicMaterial({
+                map: createNetTexture(8, 6, '#e2e8f0'),
+                transparent: true,
+                opacity: 0.34,
+                side: THREE.DoubleSide,
+                depthWrite: false
+            });
+            const ceilingNetMat = new THREE.MeshBasicMaterial({
+                map: createNetTexture(8, 16, '#cbd5e1'),
+                transparent: true,
+                opacity: 0.44,
+                side: THREE.DoubleSide,
+                depthWrite: false
+            });
+
+            const sideGeo = new THREE.PlaneGeometry(ARENA.length, ARENA.height);
+            const leftWall = new THREE.Mesh(sideGeo, sideWallNetMat);
+            leftWall.position.set(-ARENA.halfW, ARENA.height / 2, 0);
+            leftWall.rotation.y = Math.PI / 2;
+            arenaGroup.add(leftWall);
+
+            const rightWall = new THREE.Mesh(sideGeo, sideWallNetMat);
+            rightWall.position.set(ARENA.halfW, ARENA.height / 2, 0);
+            rightWall.rotation.y = -Math.PI / 2;
+            arenaGroup.add(rightWall);
+
+            const endGeo = new THREE.PlaneGeometry(ARENA.width, ARENA.height);
+            const nearEndWall = new THREE.Mesh(endGeo, endWallNetMat);
+            nearEndWall.position.set(0, ARENA.height / 2, -ARENA.halfL);
+            arenaGroup.add(nearEndWall);
+
+            const farEndWall = new THREE.Mesh(endGeo, endWallNetMat);
+            farEndWall.position.set(0, ARENA.height / 2, ARENA.halfL);
+            arenaGroup.add(farEndWall);
+
+            const ceilingGeo = new THREE.PlaneGeometry(ARENA.width, ARENA.length);
+            const ceilingMesh = new THREE.Mesh(ceilingGeo, ceilingNetMat);
+            ceilingMesh.position.set(0, ARENA.height, 0);
+            ceilingMesh.rotation.x = Math.PI / 2;
+            arenaGroup.add(ceilingMesh);
+
+            const postMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.4, metalness: 0.6 });
+            const postGeo = new THREE.CylinderGeometry(0.025, 0.025, ARENA.height, 10);
+            [
+                [-ARENA.halfW, -ARENA.halfL],
+                [ARENA.halfW, -ARENA.halfL],
+                [-ARENA.halfW, ARENA.halfL],
+                [ARENA.halfW, ARENA.halfL],
+                [-ARENA.halfW, 0],
+                [ARENA.halfW, 0]
+            ].forEach(([cx, cz]) => {
+                const post = new THREE.Mesh(postGeo, postMat);
+                post.position.set(cx, ARENA.height / 2, cz);
+                arenaGroup.add(post);
+            });
+
+            const topSideGeo = new THREE.BoxGeometry(0.035, 0.035, ARENA.length);
+            [-ARENA.halfW, ARENA.halfW].forEach((rx) => {
+                const rail = new THREE.Mesh(topSideGeo, postMat);
+                rail.position.set(rx, ARENA.height, 0);
+                arenaGroup.add(rail);
+            });
+            const topEndGeo = new THREE.BoxGeometry(ARENA.width, 0.035, 0.035);
+            [-ARENA.halfL, 0, ARENA.halfL].forEach((rz) => {
+                const rail = new THREE.Mesh(topEndGeo, postMat);
+                rail.position.set(0, ARENA.height, rz);
+                arenaGroup.add(rail);
+            });
+
+            const torusMajorR = (ARENA.goalInnerR + ARENA.goalOuterR) * 0.5;
+            const goalGeo = new THREE.TorusGeometry(torusMajorR, ARENA.goalTubeR, 18, 42);
+            const cableLen = Math.max(0.2, ARENA.height - (ARENA.goalY + ARENA.goalOuterR));
+            const cableGeo = new THREE.CylinderGeometry(0.008, 0.008, cableLen, 8);
+            const cableMat = new THREE.MeshBasicMaterial({ color: 0x94a3b8 });
+
+            function createGoalAssembly(zPos, colorHex, emissiveHex) {
+                const gGroup = new THREE.Group();
+                gGroup.position.set(0, ARENA.goalY, zPos);
+
+                const gMat = new THREE.MeshStandardMaterial({
+                    color: colorHex,
+                    emissive: emissiveHex,
+                    emissiveIntensity: 0.35,
+                    roughness: 0.28,
+                    metalness: 0.45
+                });
+                const ringMesh = new THREE.Mesh(goalGeo, gMat);
+                ringMesh.castShadow = true;
+                gGroup.add(ringMesh);
+
+                const guideGeo = new THREE.RingGeometry(ARENA.goalInnerR - 0.012, ARENA.goalInnerR, 36);
+                const guideMat = new THREE.MeshBasicMaterial({
+                    color: colorHex,
+                    transparent: true,
+                    opacity: 0.35,
+                    side: THREE.DoubleSide
+                });
+                const guideMesh = new THREE.Mesh(guideGeo, guideMat);
+                gGroup.add(guideMesh);
+
+                [-0.12, 0.12].forEach((offsetX) => {
+                    const cable = new THREE.Mesh(cableGeo, cableMat);
+                    cable.position.set(offsetX, ARENA.goalOuterR + cableLen / 2, 0);
+                    gGroup.add(cable);
+                });
+
+                arenaGroup.add(gGroup);
+                return { ringMat: gMat, guideMat };
+            }
+
+            nearGoalMeshes = createGoalAssembly(ARENA.goalZNear, 0xf43f5e, 0x881337);
+            farGoalMeshes = createGoalAssembly(ARENA.goalZFar, 0x38bdf8, 0x0369a1);
+        }
+
+        function applyArenaTeamColors() {
+            const nearTeam = getSideTeamColor('near');
+            const nearIsRed = nearTeam === 'red';
+
+            const nearHex = nearIsRed ? 0xf43f5e : 0x38bdf8;
+            const nearEmissive = nearIsRed ? 0x881337 : 0x0369a1;
+            const farHex = nearIsRed ? 0x38bdf8 : 0xf43f5e;
+            const farEmissive = nearIsRed ? 0x0369a1 : 0x881337;
+
+            if (nearGoalMeshes) {
+                nearGoalMeshes.ringMat.color.setHex(nearHex);
+                nearGoalMeshes.ringMat.emissive.setHex(nearEmissive);
+                nearGoalMeshes.guideMat.color.setHex(nearHex);
+            }
+            if (farGoalMeshes) {
+                farGoalMeshes.ringMat.color.setHex(farHex);
+                farGoalMeshes.ringMat.emissive.setHex(farEmissive);
+                farGoalMeshes.guideMat.color.setHex(farHex);
+            }
+            nearGoalLight.color.setHex(nearHex);
+            farGoalLight.color.setHex(farHex);
+
+            if (floorMeshRef) {
+                if (floorMeshRef.material.map) floorMeshRef.material.map.dispose();
+                floorMeshRef.material.map = createCourtFloorTexture(nearTeam);
+                floorMeshRef.material.needsUpdate = true;
+            }
+
+            const titleDot = document.getElementById('title-team-dot');
+            if (titleDot) {
+                titleDot.className = nearIsRed
+                    ? 'w-2 h-2 rounded-full bg-rose-500 shrink-0'
+                    : 'w-2 h-2 rounded-full bg-sky-500 shrink-0';
+            }
+        }
+
+        buildArena();
+
+        // =========================================================================
+        // 4. CLASS 20 SPHERICAL DRONE SOCCER BALLS, ROSTER MODES & FORMATION
+        // =========================================================================
+        const drones = [];
+        let playerDrone = null;
+
+        function createDroneMesh(side, team, role, isPlayer) {
+            const root = new THREE.Group();
+            const cagePivot = new THREE.Group();
+            root.add(cagePivot);
+
+            const isRed = team === 'red';
+            const primaryColor = isRed ? 0xf43f5e : 0x38bdf8;
+            const accentColor = role === 'striker' ? 0xfbbf24 : (isRed ? 0xfb7185 : 0x7dd3fc);
+
+            const cageGeo = new THREE.SphereGeometry(ARENA.droneRadius, 18, 14);
+            const cageMat = new THREE.MeshStandardMaterial({
+                color: primaryColor,
+                wireframe: true,
+                transparent: true,
+                opacity: isPlayer ? 0.85 : 0.58
+            });
+            const cageMesh = new THREE.Mesh(cageGeo, cageMat);
+            cagePivot.add(cageMesh);
+
+            const bandGeo = new THREE.TorusGeometry(ARENA.droneRadius * 0.98, 0.008, 8, 28);
+            const bandMat = new THREE.MeshStandardMaterial({
+                color: accentColor,
+                emissive: accentColor,
+                emissiveIntensity: isPlayer ? 0.45 : 0.15,
+                roughness: 0.35
+            });
+            const bandMesh = new THREE.Mesh(bandGeo, bandMat);
+            bandMesh.rotation.x = Math.PI / 2;
+            cagePivot.add(bandMesh);
+
+            const coreGeo = new THREE.SphereGeometry(0.042, 12, 10);
+            const coreMat = new THREE.MeshStandardMaterial({
+                color: 0x1e293b,
+                roughness: 0.4,
+                metalness: 0.6
+            });
+            const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+            cagePivot.add(coreMesh);
+
+            const noseGeo = new THREE.ConeGeometry(0.018, 0.045, 8);
+            const noseMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+            const noseMesh = new THREE.Mesh(noseGeo, noseMat);
+            noseMesh.rotation.x = Math.PI / 2;
+            noseMesh.position.set(0, 0, 0.072);
+            cagePivot.add(noseMesh);
+
+            // STRIKER ONLY: 5cm downward-extending bright red rectangular identification tape
+            let strikerTapePivot = null;
+            if (role === 'striker') {
+                strikerTapePivot = new THREE.Group();
+                strikerTapePivot.position.set(0, -0.098, 0);
+
+                const tapeGeo = new THREE.BoxGeometry(0.018, 0.05, 0.003);
+                const tapeMat = new THREE.MeshStandardMaterial({
+                    color: 0xff1e42,
+                    emissive: 0xdc2626,
+                    emissiveIntensity: 0.50,
+                    roughness: 0.35,
+                    side: THREE.DoubleSide
+                });
+                const verticalRibbon = new THREE.Mesh(tapeGeo, tapeMat);
+                verticalRibbon.position.set(0, -0.025, 0);
+                strikerTapePivot.add(verticalRibbon);
+                cagePivot.add(strikerTapePivot);
+            }
+
+            // SINGLE PLAYER-CONTROLLED DRONE ONLY: Bright green rear LED beacon at tail (Z = -0.098m)
+            if (isPlayer) {
+                const ledGroup = new THREE.Group();
+                ledGroup.position.set(0, 0.006, -0.098);
+
+                const ledHousing = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.026, 0.014, 0.014),
+                    new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4, metalness: 0.7 })
+                );
+                ledGroup.add(ledHousing);
+
+                const ledBulb = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.011, 12, 10),
+                    new THREE.MeshBasicMaterial({ color: 0x22ff66 })
+                );
+                ledBulb.position.set(0, 0, -0.006);
+                ledGroup.add(ledBulb);
+
+                const ledHalo = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.025, 12, 10),
+                    new THREE.MeshBasicMaterial({
+                        color: 0x00ff55,
+                        transparent: true,
+                        opacity: 0.42,
+                        depthWrite: false
+                    })
+                );
+                ledHalo.position.set(0, 0, -0.008);
+                ledGroup.add(ledHalo);
+
+                cagePivot.add(ledGroup);
+            }
+
+            const propGeo = new THREE.CylinderGeometry(0.028, 0.028, 0.004, 12);
+            const propMat = new THREE.MeshBasicMaterial({
+                color: 0xe2e8f0,
+                transparent: true,
+                opacity: 0.65
+            });
+            const props = [];
+            [
+                [-0.045, 0.025, 0.045],
+                [0.045, 0.025, 0.045],
+                [-0.045, 0.025, -0.045],
+                [0.045, 0.025, -0.045]
+            ].forEach(([px, py, pz]) => {
+                const p = new THREE.Mesh(propGeo, propMat);
+                p.position.set(px, py, pz);
+                cagePivot.add(p);
+                props.push(p);
+            });
+
+            scene.add(root);
+            return {
+                id: `${side}_${role}`,
+                side,
+                team,
+                role,
+                isPlayer,
+                active: true,
+                root,
+                cagePivot,
+                strikerTapePivot,
+                props,
+                position: new THREE.Vector3(),
+                prevZ: 0,
+                velocity: new THREE.Vector3(),
+                yaw: side === 'near' ? 0 : Math.PI,
+                yawRate: 0,
+                pitchAngle: 0,
+                rollAngle: 0,
+                targetAltitude: ARENA.groundY,
+                altIntegral: 0,
+                altHoldLocked: true,
+                strikerArmed: true,
+                aiStrikerStage: 'feint', // 'feint' | 'hold' | 'rush_goal' | 'return_half'
+                aiStateTimer: 0,
+                aiDecoyDir: side === 'near' ? 1 : -1,
+                aiDecoyVert: 1,
+                aiSweepSide: side === 'near' ? 1 : -1,
+                collisionRecoverTimer: 0,
+                goalGateState: {
+                    near: 'outside',
+                    far: 'outside'
+                },
+                goalGateEnteredPlane: {
+                    near: false,
+                    far: false
+                },
+                motorOutputs: [0.0, 0.0, 0.0, 0.0],
+                aiPhaseOffset: Math.random() * Math.PI * 2
+            };
+        }
+
+        function getSideRoleGroundPos(side, role) {
+            const isNear = side === 'near';
+            const lineZ = isNear ? -2.50 : 2.50;
+            let x = 0.0;
+            if (role === 'defender') {
+                x = -0.50;
+            } else if (role === 'keeper') {
+                x = 0.50;
+            }
+            return new THREE.Vector3(x, ARENA.groundY, lineZ);
+        }
+
+        function applyModeRosterVisibility() {
+            drones.forEach((d) => {
+                let isActive = true;
+                if (simConfig.mode === 'training') {
+                    isActive = d.isPlayer;
+                } else if (simConfig.mode === 'drill') {
+                    isActive = d.isPlayer || (d.side === 'far' && d.role === 'keeper');
+                } else {
+                    isActive = true;
+                }
+                d.active = isActive;
+                d.root.visible = isActive;
+            });
+        }
+
+        function buildRoster() {
+            drones.forEach((d) => {
+                scene.remove(d.root);
+            });
+            drones.length = 0;
+
+            applyArenaTeamColors();
+
+            const effectivePlayerRole = (simConfig.mode === 'drill' || simConfig.mode === 'training')
+                ? 'striker'
+                : simConfig.playerRole;
+
+            const sides = ['near', 'far'];
+            const roles = ['striker', 'defender', 'keeper'];
+
+            sides.forEach((side) => {
+                const teamColor = getSideTeamColor(side);
+                roles.forEach((role) => {
+                    const isPlayer = (side === 'near' && role === effectivePlayerRole);
+                    const drone = createDroneMesh(side, teamColor, role, isPlayer);
+                    drones.push(drone);
+                    if (isPlayer) playerDrone = drone;
+                });
+            });
+
+            applyModeRosterVisibility();
+            resetMatchPositions(false);
+        }
+
+        function syncDroneVisualTransform(drone) {
+            drone.root.position.copy(drone.position);
+            drone.root.rotation.set(0, drone.yaw, 0, 'YXZ');
+            drone.cagePivot.rotation.set(drone.pitchAngle, 0, drone.rollAngle, 'XYZ');
+
+            if (drone.strikerTapePivot) {
+                const basis = getHorizontalBasis(drone.yaw);
+                const fwdSpeed = drone.velocity.x * basis.fx + drone.velocity.z * basis.fz;
+                const sideSpeed = drone.velocity.x * basis.rx + drone.velocity.z * basis.rz;
+                drone.strikerTapePivot.rotation.x = Math.max(-0.55, Math.min(0.55, -fwdSpeed * 0.14));
+                drone.strikerTapePivot.rotation.z = Math.max(-0.55, Math.min(0.55, sideSpeed * 0.14));
+            }
+
+            if (simConfig.matchStarted || simConfig.activeDemo) {
+                const avgM = (drone.motorOutputs[0] + drone.motorOutputs[1] + drone.motorOutputs[2] + drone.motorOutputs[3]) * 0.25;
+                const spinDelta = 0.18 + avgM * 0.65;
+                drone.props.forEach((p, idx) => {
+                    p.rotation.y += (idx % 2 === 0 ? 1 : -1) * spinDelta;
+                });
+            }
+        }
+
+        function syncStartButtonUI() {
+            const btn = document.getElementById('btn-start-match');
+            const badge = document.getElementById('lcd-arm-badge');
+            const clockLbl = document.getElementById('clock-label');
+            const clockVal = document.getElementById('match-clock');
+
+            if (simConfig.matchStarted) {
+                btn.textContent = '● LIVE';
+                btn.className = 'ml-1 px-2.5 py-0.5 rounded bg-cyan-500/25 border border-cyan-400/60 text-cyan-200 font-mono-tech font-extrabold text-[10px] sm:text-xs tracking-wider shadow transition cursor-default';
+                badge.textContent = 'ARMED';
+                badge.className = 'px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 font-mono-tech text-[9px] font-bold';
+                clockVal.className = 'text-[11px] sm:text-xs font-bold text-cyan-300 leading-none';
+            } else {
+                btn.textContent = '▶ START';
+                btn.className = 'ml-1 px-2.5 py-0.5 rounded bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-mono-tech font-extrabold text-[10px] sm:text-xs tracking-wider shadow-[0_0_12px_rgba(16,185,129,0.55)] transition cursor-pointer';
+                badge.textContent = 'STANDBY';
+                badge.className = 'px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 font-mono-tech text-[9px] font-bold';
+                clockLbl.textContent = 'PAUSED';
+                clockVal.className = 'text-[11px] sm:text-xs font-bold text-amber-300 leading-none';
+            }
+        }
+
+        function startMatch() {
+            if (simConfig.matchStarted) return;
+            initAudio();
+            if (simConfig.matchEnded) {
+                resetMatchPositions(true);
+            }
+            simConfig.matchStarted = true;
+
+            // Spool up player & AI drones cleanly to flight altitude
+            drones.forEach((d) => {
+                if (!d.active) return;
+                d.targetAltitude = ARENA.goalY;
+                d.altHoldLocked = true;
+                d.altIntegral = 0;
+                if (d.role === 'striker') {
+                    d.aiStrikerStage = 'feint';
+                    d.aiStateTimer = 0;
+                }
+            });
+
+            controlState.throttle = 0.5;
+            syncStartButtonUI();
+            updateHUD();
+        }
+
+        function resetMatchPositions(fullScoreReset = true) {
+            simConfig.matchStarted = false;
+
+            if (fullScoreReset) {
+                simConfig.rawGoalsRed = 0;
+                simConfig.rawGoalsBlue = 0;
+                simConfig.penaltiesRed = 0;
+                simConfig.penaltiesBlue = 0;
+                simConfig.scoreRed = 0;
+                simConfig.scoreBlue = 0;
+                simConfig.matchEnded = false;
+                simConfig.drillElapsed = 0;
+                simConfig.timeRemaining = simConfig.mode === 'drill' ? 60 : simConfig.setDuration;
+                document.getElementById('end-modal').classList.add('hidden');
+            }
+
+            applyModeRosterVisibility();
+
+            drones.forEach((d) => {
+                let groundHome = getSideRoleGroundPos(d.side, d.role);
+                if (simConfig.mode === 'drill' && d.side === 'far' && d.role === 'keeper') {
+                    groundHome = new THREE.Vector3(0, ARENA.groundY, 2.50);
+                }
+                d.position.copy(groundHome);
+                d.prevZ = groundHome.z;
+                d.velocity.set(0, 0, 0);
+                d.yaw = d.side === 'near' ? 0 : Math.PI;
+                d.yawRate = 0;
+                d.pitchAngle = 0;
+                d.rollAngle = 0;
+                d.targetAltitude = groundHome.y;
+                d.altIntegral = 0;
+                d.altHoldLocked = true;
+                d.strikerArmed = true;
+                d.aiStrikerStage = 'feint';
+                d.aiStateTimer = 0;
+                d.aiDecoyDir = d.side === 'near' ? 1 : -1;
+                d.aiDecoyVert = 1;
+                d.aiSweepSide = d.side === 'near' ? 1 : -1;
+                d.collisionRecoverTimer = 0;
+                d.goalGateState.near = 'outside';
+                d.goalGateState.far = 'outside';
+                d.goalGateEnteredPlane.near = false;
+                d.goalGateEnteredPlane.far = false;
+                d.motorOutputs = [0, 0, 0, 0];
+                syncDroneVisualTransform(d);
+            });
+
+            controlState.throttle = 0.5;
+            controlState.yaw = 0;
+            controlState.pitch = 0;
+            controlState.roll = 0;
+            syncStartButtonUI();
+            updateGimbalVisuals();
+            updateHUD();
+        }
+
+        // =========================================================================
+        // 5. FLIGHT PHYSICS & AI STRIKER (FEINT -> HOLD -> RUSH GOAL -> RETURN HALF)
+        // =========================================================================
+        function getHorizontalBasis(yaw) {
+            const sinY = Math.sin(yaw);
+            const cosY = Math.cos(yaw);
+            return {
+                fx: sinY,
+                fz: cosY,
+                rx: -cosY,
+                rz: sinY
+            };
+        }
+
+        function applyStickExpo(val) {
+            const s = Math.sign(val);
+            const a = Math.min(1, Math.abs(val));
+            const sens = simConfig.controlExpo; // 0.30 (Smooth 30%), 0.60 (Normal 60%), 1.10 (Pro 110%) — applied to player sticks only
+            if (sens <= 1.0) {
+                const expoBlend = 1.0 - sens;
+                const shaped = (1.0 - expoBlend) * a + expoBlend * (a * a * a);
+                return s * Math.min(1.0, shaped * (0.65 + 0.35 * sens));
+            }
+            return s * Math.min(1.0, a * sens);
+        }
+
+        function getAISkillParams() {
+            if (simConfig.aiSkill === 'rookie') {
+                return { maxSpeed: 2.3, kpPos: 3.1, kdVel: 2.35, aimJitter: 0.020, holdTime: 0.45 };
+            }
+            if (simConfig.aiSkill === 'pro') {
+                return { maxSpeed: 4.6, kpPos: 4.9, kdVel: 3.15, aimJitter: 0.003, holdTime: 0.25 };
+            }
+            return { maxSpeed: 3.4, kpPos: 4.0, kdVel: 2.80, aimJitter: 0.009, holdTime: 0.35 };
+        }
+
+        function triggerAICollisionRecovery(drone) {
+            if (!drone.isPlayer && drone.role === 'striker') {
+                drone.collisionRecoverTimer = 0.65;
+                if (drone.aiStrikerStage === 'rush_goal') {
+                    drone.aiStrikerStage = 'feint';
+                    drone.aiStateTimer = 0;
+                    drone.aiDecoyDir *= -1;
+                }
+            }
+        }
+
+        // Checks whether the scoring corridor to the target 30cm goal ring is free of opposing blockers
+        function isGoalScoringCorridorClear(striker, enemyGoalZ, attackDirZ) {
+            const distToGoal = (enemyGoalZ - striker.position.z) * attackDirZ;
+            if (distToGoal < -0.05) return false;
+
+            for (let i = 0; i < drones.length; i++) {
+                const opp = drones[i];
+                if (!opp.active || opp.side === striker.side) continue;
+                const ahead = (opp.position.z - striker.position.z) * attackDirZ;
+                if (ahead > -0.10 && ahead < distToGoal + 0.30) {
+                    // Check if blocker obstructs the direct line from striker to (0, 1.80, enemyGoalZ)
+                    const t = Math.max(0, Math.min(1, ahead / Math.max(0.25, distToGoal)));
+                    const lineX = striker.position.x * (1 - t);
+                    const lineY = striker.position.y * (1 - t) + ARENA.goalY * t;
+                    const radialBlock = Math.hypot(opp.position.x - lineX, opp.position.y - lineY);
+                    if (radialBlock < 0.38) {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+
+        // AI-Controlled Striker State Machine:
+        // 1) 'feint': Fake lateral & vertical movement to decoy opposing defender & keeper off the goal lane.
+        // 2) 'hold': Brief tactical hover while checking if the corridor to the 30cm goal ring is clear.
+        // 3) 'rush_goal': Immediate high-speed rush through the 30cm goal ring to 0.50m past the exit plane once clear.
+        // 4) 'return_half': Retreat behind the center line (Z = 0) ONLY after scoring a goal.
+        function computeAIStrikerWaypoint(drone, enemyGoalZ, attackDirZ, dt, timeSec, params) {
+            drone.aiStateTimer += dt;
+            const frontGateZ = enemyGoalZ - attackDirZ * 0.95;
+            const clearExitZ = enemyGoalZ + attackDirZ * 0.50;
+            const ownHalfZ = -attackDirZ * 0.90;
+            const wideSideX = drone.aiSweepSide >= 0 ? 0.72 : -0.72;
+            const radialOffCenter = Math.hypot(drone.position.x, drone.position.y - ARENA.goalY);
+
+            // STAGE 4: 'return_half' (triggered ONLY after scoring a goal)
+            if (drone.aiStrikerStage === 'return_half') {
+                const behindGoalPlane = (drone.position.z - (enemyGoalZ - attackDirZ * 0.35)) * attackDirZ > 0;
+                const behindCenterLine = (drone.position.z - ownHalfZ) * attackDirZ <= 0.12;
+
+                if (behindGoalPlane && Math.abs(drone.position.x) < 0.55) {
+                    return new THREE.Vector3(wideSideX, 0.85, enemyGoalZ - attackDirZ * 0.45);
+                }
+                if (!behindCenterLine) {
+                    return new THREE.Vector3(wideSideX * 0.50, 0.85, ownHalfZ);
+                }
+
+                drone.strikerArmed = true;
+                if (Math.abs(drone.position.y - ARENA.goalY) < 0.24 && Math.abs(drone.position.x) < 0.32) {
+                    drone.aiStrikerStage = 'feint';
+                    drone.aiStateTimer = 0;
+                    drone.aiDecoyDir *= -1;
+                }
+                return new THREE.Vector3(0.0, ARENA.goalY, ownHalfZ);
+            }
+
+            // Never enter behind the goal plane prematurely during feint/hold
+            const behindGoalPlane = (drone.position.z - enemyGoalZ) * attackDirZ > 0.03;
+            if (behindGoalPlane && drone.aiStrikerStage !== 'rush_goal') {
+                const safeSideX = drone.position.x >= 0 ? 0.72 : -0.72;
+                return new THREE.Vector3(safeSideX, ARENA.goalY, frontGateZ);
+            }
+
+            // STAGE 3: 'rush_goal' (committed front-to-back pass-through to 0.50m past the exit plane)
+            if (drone.aiStrikerStage === 'rush_goal') {
+                const pastGoalPlane = (drone.position.z - enemyGoalZ) * attackDirZ > 0.12;
+                if (pastGoalPlane && radialOffCenter > ARENA.goalInnerR * 0.90) {
+                    drone.aiStrikerStage = 'feint';
+                    drone.aiStateTimer = 0;
+                    const safeSideX = drone.position.x >= 0 ? 0.72 : -0.72;
+                    return new THREE.Vector3(safeSideX, ARENA.goalY, frontGateZ);
+                }
+                // Abort rush back to feint if a defender steps directly in front before the ring
+                const distToGoal = (enemyGoalZ - drone.position.z) * attackDirZ;
+                if (distToGoal > 0.48 && !isGoalScoringCorridorClear(drone, enemyGoalZ, attackDirZ)) {
+                    drone.aiStrikerStage = 'feint';
+                    drone.aiStateTimer = 0;
+                    drone.aiDecoyDir *= -1;
+                }
+                return new THREE.Vector3(
+                    Math.sin(timeSec * 2.2 + drone.aiPhaseOffset) * params.aimJitter,
+                    ARENA.goalY + Math.cos(timeSec * 1.9 + drone.aiPhaseOffset) * params.aimJitter,
+                    clearExitZ
+                );
+            }
+
+            // STAGE 2: 'hold' (briefly hold position while monitoring if defender/keeper cleared the lane)
+            if (drone.aiStrikerStage === 'hold') {
+                const clearNow = isGoalScoringCorridorClear(drone, enemyGoalZ, attackDirZ);
+                if (clearNow && drone.aiStateTimer >= params.holdTime * 0.55) {
+                    drone.aiStrikerStage = 'rush_goal';
+                    drone.aiStateTimer = 0;
+                    return new THREE.Vector3(0.0, ARENA.goalY, clearExitZ);
+                }
+                if (drone.aiStateTimer >= params.holdTime + 0.45) {
+                    // If still blocked after hold window, switch decoy side to pull defender away
+                    drone.aiDecoyDir *= -1;
+                    drone.aiDecoyVert *= -1;
+                    drone.aiStrikerStage = 'feint';
+                    drone.aiStateTimer = 0;
+                }
+                // Hold steady near the front staging zone
+                return new THREE.Vector3(
+                    drone.position.x * 0.92,
+                    ARENA.goalY + (drone.position.y - ARENA.goalY) * 0.85,
+                    frontGateZ
+                );
+            }
+
+            // STAGE 1: 'feint' (fake movement to decoy opposing defender & keeper off the goal path)
+            const decoyX = drone.aiDecoyDir * 0.82;
+            const decoyY = ARENA.goalY + drone.aiDecoyVert * 0.24;
+            const decoyZ = enemyGoalZ - attackDirZ * 1.15;
+
+            const reachedFeintSpot = Math.hypot(drone.position.x - decoyX, drone.position.z - decoyZ) < 0.26;
+            if (reachedFeintSpot || drone.aiStateTimer > 0.85) {
+                drone.aiStrikerStage = 'hold';
+                drone.aiStateTimer = 0;
+            }
+            return new THREE.Vector3(decoyX, decoyY, decoyZ);
+        }
+
+        function updateAIDrone(drone, dt, timeSec) {
+            const params = getAISkillParams();
+            const isNear = drone.side === 'near';
+            const attackDirZ = isNear ? 1 : -1;
+            const enemyGoalZ = isNear ? ARENA.goalZFar : ARENA.goalZNear;
+            const ownGoalZ = isNear ? ARENA.goalZNear : ARENA.goalZFar;
+
+            if (drone.collisionRecoverTimer > 0) {
+                drone.collisionRecoverTimer = Math.max(0, drone.collisionRecoverTimer - dt);
+            }
+
+            let targetPos;
+            let kpPos = params.kpPos;
+            let kdVel = params.kdVel;
+            let maxSpd = params.maxSpeed;
+
+            if (drone.role === 'keeper') {
+                const guardZ = ownGoalZ + (isNear ? 0.55 : -0.55);
+                const enemyStriker = drones.find((d) => d.active && d.side !== drone.side && d.role === 'striker');
+                const trackX = enemyStriker ? enemyStriker.position.x * 0.78 : Math.sin(timeSec * 1.5 + drone.aiPhaseOffset) * 0.36;
+                targetPos = new THREE.Vector3(
+                    Math.max(-0.58, Math.min(0.58, trackX)),
+                    ARENA.goalY + Math.sin(timeSec * 1.9 + drone.aiPhaseOffset) * 0.08,
+                    guardZ
+                );
+            } else if (drone.role === 'defender') {
+                const enemyStriker = drones.find((d) => d.active && d.side !== drone.side && d.role === 'striker');
+                const patrolZ = simConfig.mode === 'drill' ? 1.95 : (isNear ? -1.15 : 1.15);
+                let tx, tz;
+                if (enemyStriker) {
+                    const strikerInHalf = isNear ? (enemyStriker.position.z < 0.85) : (enemyStriker.position.z > -0.85);
+                    tx = strikerInHalf
+                        ? Math.max(-1.15, Math.min(1.15, enemyStriker.position.x * 0.92))
+                        : Math.sin(timeSec * 1.5 + drone.aiPhaseOffset) * 0.88;
+                    tz = strikerInHalf
+                        ? Math.max(-2.35, Math.min(2.35, enemyStriker.position.z + (isNear ? -0.42 : 0.42)))
+                        : patrolZ;
+                } else {
+                    tx = Math.sin(timeSec * 1.5 + drone.aiPhaseOffset) * 0.88;
+                    tz = patrolZ;
+                }
+                targetPos = new THREE.Vector3(
+                    tx,
+                    ARENA.goalY + Math.cos(timeSec * 1.6 + drone.aiPhaseOffset) * 0.12,
+                    tz
+                );
+            } else {
+                targetPos = computeAIStrikerWaypoint(drone, enemyGoalZ, attackDirZ, dt, timeSec, params);
+                if (drone.aiStrikerStage === 'rush_goal') {
+                    kpPos = params.kpPos * 1.45;
+                    kdVel = params.kdVel * 1.35;
+                    maxSpd = params.maxSpeed * 1.15;
+                } else if (drone.aiStrikerStage === 'hold') {
+                    kpPos = params.kpPos * 0.75;
+                    kdVel = params.kdVel * 1.45;
+                    maxSpd = params.maxSpeed * 0.45;
+                }
+            }
+
+            const marginX = ARENA.halfW - 0.35;
+            const marginZ = ARENA.halfL - 0.35;
+            const targetX = Math.max(-marginX, Math.min(marginX, targetPos.x));
+            const targetY = Math.max(0.40, Math.min(ARENA.height - 0.35, targetPos.y));
+            const targetZ = Math.max(-marginZ, Math.min(marginZ, targetPos.z));
+
+            const lateralKp = (drone.role === 'striker') ? kpPos * 1.25 : kpPos;
+            const lateralKd = (drone.role === 'striker') ? kdVel * 1.35 : kdVel;
+
+            let desVx = (targetX - drone.position.x) * lateralKp;
+            let desVy = (targetY - drone.position.y) * lateralKp;
+            let desVz = (targetZ - drone.position.z) * kpPos;
+
+            const wallPad = 0.48;
+            if (drone.position.x > ARENA.halfW - wallPad) desVx -= (drone.position.x - (ARENA.halfW - wallPad)) * 8.5;
+            if (drone.position.x < -ARENA.halfW + wallPad) desVx += ((-ARENA.halfW + wallPad) - drone.position.x) * 8.5;
+            if (drone.position.z > ARENA.halfL - wallPad) desVz -= (drone.position.z - (ARENA.halfL - wallPad)) * 8.5;
+            if (drone.position.z < -ARENA.halfL + wallPad) desVz += ((-ARENA.halfL + wallPad) - drone.position.z) * 8.5;
+            if (drone.position.y > ARENA.height - wallPad) desVy -= (drone.position.y - (ARENA.height - wallPad)) * 7.5;
+            if (drone.position.y < 0.38) desVy += (0.38 - drone.position.y) * 7.5;
+
+            const speedMag = Math.hypot(desVx, desVy, desVz);
+            if (speedMag > maxSpd) {
+                const s = maxSpd / speedMag;
+                desVx *= s;
+                desVy *= s;
+                desVz *= s;
+            }
+
+            const axWorld = (desVx - drone.velocity.x) * lateralKd + drone.velocity.x * 1.85;
+            const ayWorld = (desVy - drone.velocity.y) * lateralKd;
+            const azWorld = (desVz - drone.velocity.z) * kdVel + drone.velocity.z * 1.85;
+
+            const basis = getHorizontalBasis(drone.yaw);
+            const fwdAcc = axWorld * basis.fx + azWorld * basis.fz;
+            const rightAcc = axWorld * basis.rx + azWorld * basis.rz;
+
+            const pitchCmd = Math.max(-0.95, Math.min(0.95, fwdAcc / 10.5));
+            const rollCmd = Math.max(-0.95, Math.min(0.95, rightAcc / 10.5));
+            const thrCmd = Math.max(0.15, Math.min(0.85, 0.5 + ayWorld / 13.6));
+
+            let desiredYaw = drone.yaw;
+            let yawKp = 1.45;
+            if (drone.role === 'striker') {
+                if (drone.collisionRecoverTimer > 0 || drone.aiStrikerStage === 'rush_goal' || drone.aiStrikerStage === 'hold') {
+                    const dxGoal = 0.0 - drone.position.x;
+                    const dzGoal = enemyGoalZ - drone.position.z;
+                    desiredYaw = Math.atan2(dxGoal, dzGoal);
+                    yawKp = drone.collisionRecoverTimer > 0 ? 4.2 : 2.4;
+                } else if (Math.hypot(desVx, desVz) > 0.18) {
+                    desiredYaw = Math.atan2(desVx, desVz);
+                }
+            } else if (Math.hypot(desVx, desVz) > 0.22) {
+                desiredYaw = Math.atan2(desVx, desVz);
+            }
+
+            let yawErr = desiredYaw - drone.yaw;
+            while (yawErr > Math.PI) yawErr -= Math.PI * 2;
+            while (yawErr < -Math.PI) yawErr += Math.PI * 2;
+            const yawCmd = Math.max(-1.0, Math.min(1.0, -yawErr * yawKp));
+
+            return { throttle: thrCmd, yaw: yawCmd, pitch: pitchCmd, roll: rollCmd };
+        }
+
+        function stepPhysics(dt, timeSec) {
+            // Before START is clicked (and when no demo is running), keep all drones static on the ground
+            if (!simConfig.matchStarted && !simConfig.activeDemo) {
+                drones.forEach((drone) => {
+                    if (!drone.active) return;
+                    drone.position.y = ARENA.groundY;
+                    drone.velocity.set(0, 0, 0);
+                    drone.yawRate = 0;
+                    drone.pitchAngle = 0;
+                    drone.rollAngle = 0;
+                    drone.motorOutputs = [0, 0, 0, 0];
+                    syncDroneVisualTransform(drone);
+                });
+                updateMotorAudio(0);
+                return;
+            }
+
+            const gravity = 9.81;
+            const r = ARENA.droneRadius;
+
+            drones.forEach((drone) => {
+                if (!drone.active) return;
+                drone.prevZ = drone.position.z;
+
+                let thr, yawStick, pitchStick, rollStick;
+                if (drone.isPlayer) {
+                    thr = controlState.throttle;
+                    yawStick = applyStickExpo(controlState.yaw);
+                    pitchStick = applyStickExpo(controlState.pitch);
+                    rollStick = applyStickExpo(controlState.roll);
+                } else {
+                    const ai = updateAIDrone(drone, dt, timeSec);
+                    thr = ai.throttle;
+                    yawStick = ai.yaw;
+                    pitchStick = ai.pitch;
+                    rollStick = ai.roll;
+                }
+
+                // Right-handed yaw: pushing Yaw right (+1) turns clockwise (-Y rotation)
+                const maxYawRate = 1.45;
+                const targetYawRate = yawStick * maxYawRate;
+                drone.yawRate += (targetYawRate - drone.yawRate) * Math.min(1, dt * 6.5);
+                drone.yaw -= drone.yawRate * dt;
+
+                if (simConfig.flightMode === 'angle') {
+                    const maxTilt = THREE.MathUtils.degToRad(42);
+                    const targetPitch = pitchStick * maxTilt;
+                    const targetRoll = rollStick * maxTilt;
+                    drone.pitchAngle += (targetPitch - drone.pitchAngle) * Math.min(1, dt * 11.0);
+                    drone.rollAngle += (targetRoll - drone.rollAngle) * Math.min(1, dt * 11.0);
+                } else {
+                    const acroRate = 4.6;
+                    drone.pitchAngle = Math.max(-1.05, Math.min(1.05, drone.pitchAngle + pitchStick * acroRate * dt));
+                    drone.rollAngle = Math.max(-1.05, Math.min(1.05, drone.rollAngle + rollStick * acroRate * dt));
+                }
+
+                // Closed-loop vertical altitude-hold PID (hover at 50% throttle) + 1 / cos(tilt) lift compensation
+                const cosTilt = Math.max(0.55, Math.cos(drone.pitchAngle) * Math.cos(drone.rollAngle));
+                const tiltCompFactor = 1.0 / cosTilt;
+
+                let verticalAccel = 0;
+                const thrCentered = Math.abs(thr - 0.5) < 0.04;
+
+                if (simConfig.altHoldEnabled) {
+                    if (thrCentered) {
+                        if (!drone.altHoldLocked) {
+                            drone.targetAltitude = Math.max(r + 0.05, Math.min(ARENA.height - r - 0.05, drone.position.y));
+                            drone.altHoldLocked = true;
+                            drone.altIntegral = 0;
+                        }
+                        const altErr = drone.targetAltitude - drone.position.y;
+                        drone.altIntegral = Math.max(-1.2, Math.min(1.2, drone.altIntegral + altErr * dt));
+                        const kp = 2.6;
+                        const ki = 1.1;
+                        const kd = 2.2;
+                        const pidAcc = kp * altErr + ki * drone.altIntegral - kd * drone.velocity.y;
+                        verticalAccel = pidAcc * tiltCompFactor;
+                    } else {
+                        drone.altHoldLocked = false;
+                        drone.targetAltitude = drone.position.y;
+                        const climbInput = (thr - 0.5) * 2.0;
+                        const climbAccel = climbInput * 6.8 - drone.velocity.y * 2.1;
+                        verticalAccel = climbAccel * tiltCompFactor;
+                    }
+                } else {
+                    const liftRatio = 0.55 + thr * 1.15;
+                    verticalAccel = (gravity * liftRatio * tiltCompFactor) - gravity - drone.velocity.y * 1.4;
+                }
+
+                const basis = getHorizontalBasis(drone.yaw);
+                const horizAccelMag = simConfig.flightMode === 'angle' ? 10.5 : 8.5;
+
+                const pitchDrive = simConfig.flightMode === 'angle'
+                    ? (drone.pitchAngle / THREE.MathUtils.degToRad(42)) * horizAccelMag
+                    : pitchStick * horizAccelMag;
+                const rollDrive = simConfig.flightMode === 'angle'
+                    ? (drone.rollAngle / THREE.MathUtils.degToRad(42)) * horizAccelMag
+                    : rollStick * horizAccelMag;
+
+                const ax = basis.fx * pitchDrive + basis.rx * rollDrive - drone.velocity.x * 1.85;
+                const az = basis.fz * pitchDrive + basis.rz * rollDrive - drone.velocity.z * 1.85;
+
+                drone.velocity.x += ax * dt;
+                drone.velocity.y += verticalAccel * dt;
+                drone.velocity.z += az * dt;
+
+                drone.position.x += drone.velocity.x * dt;
+                drone.position.y += drone.velocity.y * dt;
+                drone.position.z += drone.velocity.z * dt;
+
+                // Arena Enclosure Bounds (4.0m wide x 8.0m long x 3.0m tall)
+                const bounce = 0.42;
+                if (drone.position.y < r) {
+                    drone.position.y = r;
+                    if (drone.velocity.y < 0) {
+                        if (drone.isPlayer && Math.abs(drone.velocity.y) > 1.2) playBumpSound(Math.abs(drone.velocity.y) * 0.4);
+                        drone.velocity.y = -drone.velocity.y * bounce;
+                        triggerAICollisionRecovery(drone);
+                    }
+                    drone.velocity.x *= 0.92;
+                    drone.velocity.z *= 0.92;
+                } else if (drone.position.y > ARENA.height - r) {
+                    drone.position.y = ARENA.height - r;
+                    if (drone.velocity.y > 0) {
+                        drone.velocity.y = -drone.velocity.y * bounce;
+                        triggerAICollisionRecovery(drone);
+                    }
+                }
+
+                if (drone.position.x < -ARENA.halfW + r) {
+                    drone.position.x = -ARENA.halfW + r;
+                    if (drone.velocity.x < 0) {
+                        if (drone.isPlayer && Math.abs(drone.velocity.x) > 1.1) playBumpSound(Math.abs(drone.velocity.x) * 0.4);
+                        drone.velocity.x = -drone.velocity.x * bounce;
+                        triggerAICollisionRecovery(drone);
+                    }
+                } else if (drone.position.x > ARENA.halfW - r) {
+                    drone.position.x = ARENA.halfW - r;
+                    if (drone.velocity.x > 0) {
+                        if (drone.isPlayer && Math.abs(drone.velocity.x) > 1.1) playBumpSound(Math.abs(drone.velocity.x) * 0.4);
+                        drone.velocity.x = -drone.velocity.x * bounce;
+                        triggerAICollisionRecovery(drone);
+                    }
+                }
+
+                if (drone.position.z < -ARENA.halfL + r) {
+                    drone.position.z = -ARENA.halfL + r;
+                    if (drone.velocity.z < 0) {
+                        if (drone.isPlayer && Math.abs(drone.velocity.z) > 1.1) playBumpSound(Math.abs(drone.velocity.z) * 0.4);
+                        drone.velocity.z = -drone.velocity.z * bounce;
+                        triggerAICollisionRecovery(drone);
+                    }
+                } else if (drone.position.z > ARENA.halfL - r) {
+                    drone.position.z = ARENA.halfL - r;
+                    if (drone.velocity.z > 0) {
+                        if (drone.isPlayer && Math.abs(drone.velocity.z) > 1.1) playBumpSound(Math.abs(drone.velocity.z) * 0.4);
+                        drone.velocity.z = -drone.velocity.z * bounce;
+                        triggerAICollisionRecovery(drone);
+                    }
+                }
+
+                // Circular Torus Goal Rim Deflection & Complete Pass-Through / Penalty Validation
+                [
+                    { z: ARENA.goalZNear, goalSide: 'near', frontSign: -1 },
+                    { z: ARENA.goalZFar, goalSide: 'far', frontSign: 1 }
+                ].forEach((g) => {
+                    const dz = drone.position.z - g.z;
+                    const radialXY = Math.hypot(drone.position.x, drone.position.y - ARENA.goalY);
+                    const torusMajorR = (ARENA.goalInnerR + ARENA.goalOuterR) * 0.5;
+
+                    if (Math.abs(dz) < ARENA.goalTubeR + r && radialXY > 0.001) {
+                        const ringCenterX = (drone.position.x / radialXY) * torusMajorR;
+                        const ringCenterY = ARENA.goalY + ((drone.position.y - ARENA.goalY) / radialXY) * torusMajorR;
+                        const distToTube = Math.hypot(drone.position.x - ringCenterX, drone.position.y - ringCenterY, dz);
+                        const minSep = ARENA.goalTubeR + r;
+                        if (distToTube < minSep && distToTube > 0.0001) {
+                            const nx = (drone.position.x - ringCenterX) / distToTube;
+                            const ny = (drone.position.y - ringCenterY) / distToTube;
+                            const nz = dz / distToTube;
+                            drone.position.x += nx * (minSep - distToTube);
+                            drone.position.y += ny * (minSep - distToTube);
+                            drone.position.z += nz * (minSep - distToTube);
+                            const vn = drone.velocity.x * nx + drone.velocity.y * ny + drone.velocity.z * nz;
+                            if (vn < 0) {
+                                drone.velocity.x -= 1.45 * vn * nx;
+                                drone.velocity.y -= 1.45 * vn * ny;
+                                drone.velocity.z -= 1.45 * vn * nz;
+                                if (drone.isPlayer) playBumpSound(Math.abs(vn));
+                                triggerAICollisionRecovery(drone);
+                            }
+                        }
+                    }
+
+                    if (drone.role === 'striker' && !drone.strikerArmed) {
+                        if ((drone.side === 'near' && drone.position.z <= 0) || (drone.side === 'far' && drone.position.z >= 0)) {
+                            drone.strikerArmed = true;
+                        }
+                    }
+
+                    const signedDepth = (drone.position.z - g.z) * g.frontSign;
+                    const gateHalfDepth = ARENA.goalTubeR + r;
+                    const insideInnerAperture = radialXY < (ARENA.goalInnerR - 0.01) && Math.abs(signedDepth) <= gateHalfDepth;
+                    const prevState = drone.goalGateState[g.goalSide];
+
+                    if (prevState === 'outside') {
+                        if (insideInnerAperture) {
+                            if (signedDepth < -0.015) {
+                                drone.goalGateState[g.goalSide] = 'inside_front';
+                                drone.goalGateEnteredPlane[g.goalSide] = false;
+                            } else if (signedDepth > 0.015) {
+                                drone.goalGateState[g.goalSide] = 'inside_rear';
+                                drone.goalGateEnteredPlane[g.goalSide] = true;
+                            }
+                        }
+                    } else if (prevState === 'inside_front') {
+                        if (signedDepth >= 0 && radialXY < ARENA.goalInnerR) {
+                            drone.goalGateEnteredPlane[g.goalSide] = true;
+                        }
+
+                        if (signedDepth > gateHalfDepth && radialXY <= ARENA.goalInnerR + 0.03) {
+                            drone.goalGateState[g.goalSide] = 'outside';
+                            drone.goalGateEnteredPlane[g.goalSide] = false;
+                            if (!simConfig.activeDemo && drone.role === 'striker' && drone.side !== g.goalSide) {
+                                if (drone.strikerArmed || simConfig.rearmRule === 'continuous') {
+                                    handleGoalScored(drone);
+                                } else {
+                                    handlePenalty(drone.team, 'Striker not re-armed at midfield!');
+                                }
+                            }
+                        } else if (signedDepth < -gateHalfDepth || radialXY > ARENA.goalOuterR) {
+                            const didPartialPass = drone.goalGateEnteredPlane[g.goalSide];
+                            drone.goalGateState[g.goalSide] = 'outside';
+                            drone.goalGateEnteredPlane[g.goalSide] = false;
+                            if (didPartialPass && !simConfig.activeDemo && drone.role === 'striker' && drone.side !== g.goalSide) {
+                                handlePenalty(drone.team, 'Partial pass-through reversal!');
+                            }
+                        }
+                    } else if (prevState === 'inside_rear') {
+                        if (signedDepth < -gateHalfDepth || signedDepth > gateHalfDepth || radialXY > ARENA.goalOuterR) {
+                            drone.goalGateState[g.goalSide] = 'outside';
+                            drone.goalGateEnteredPlane[g.goalSide] = false;
+                            if (!simConfig.activeDemo && drone.role === 'striker') {
+                                handlePenalty(drone.team, 'Opposite-direction goal entry!');
+                            }
+                        }
+                    }
+                });
+
+                syncDroneVisualTransform(drone);
+            });
+
+            // Drone-to-Drone Spherical Cage Collisions
+            for (let i = 0; i < drones.length; i++) {
+                if (!drones[i].active) continue;
+                for (let j = i + 1; j < drones.length; j++) {
+                    if (!drones[j].active) continue;
+                    const a = drones[i];
+                    const b = drones[j];
+                    const dx = b.position.x - a.position.x;
+                    const dy = b.position.y - a.position.y;
+                    const dz = b.position.z - a.position.z;
+                    const dist = Math.hypot(dx, dy, dz);
+                    const minDist = ARENA.droneRadius * 2;
+                    if (dist > 0.0001 && dist < minDist) {
+                        const nx = dx / dist;
+                        const ny = dy / dist;
+                        const nz = dz / dist;
+                        const overlap = (minDist - dist) * 0.5;
+                        a.position.x -= nx * overlap;
+                        a.position.y -= ny * overlap;
+                        a.position.z -= nz * overlap;
+                        b.position.x += nx * overlap;
+                        b.position.y += ny * overlap;
+                        b.position.z += nz * overlap;
+
+                        const rvx = b.velocity.x - a.velocity.x;
+                        const rvy = b.velocity.y - a.velocity.y;
+                        const rvz = b.velocity.z - a.velocity.z;
+                        const sepVel = rvx * nx + rvy * ny + rvz * nz;
+                        if (sepVel < 0) {
+                            const impulse = -0.65 * sepVel;
+                            a.velocity.x -= impulse * nx;
+                            a.velocity.y -= impulse * ny;
+                            a.velocity.z -= impulse * nz;
+                            b.velocity.x += impulse * nx;
+                            b.velocity.y += impulse * ny;
+                            b.velocity.z += impulse * nz;
+                            if (a.isPlayer || b.isPlayer) playBumpSound(Math.abs(sepVel) * 0.5);
+                            triggerAICollisionRecovery(a);
+                            triggerAICollisionRecovery(b);
+                        }
+                    }
+                }
+            }
+
+            const baseThr = Math.max(0.15, Math.min(0.95, controlState.throttle));
+            const pMix = controlState.pitch * 0.14;
+            const rMix = controlState.roll * 0.14;
+            const yMix = controlState.yaw * 0.10;
+
+            playerDrone.motorOutputs = [
+                Math.max(0.08, Math.min(1, baseThr + pMix + rMix + yMix)),
+                Math.max(0.08, Math.min(1, baseThr + pMix - rMix - yMix)),
+                Math.max(0.08, Math.min(1, baseThr - pMix + rMix - yMix)),
+                Math.max(0.08, Math.min(1, baseThr - pMix - rMix + yMix))
+            ];
+
+            updateMotorAudio(baseThr);
+
+            if (simConfig.matchStarted && !simConfig.matchEnded && !simConfig.activeDemo) {
+                if (simConfig.mode === 'drill') {
+                    simConfig.drillElapsed += dt;
+                    simConfig.timeRemaining = Math.max(0, 60 - simConfig.drillElapsed);
+                    if (simConfig.timeRemaining <= 0) finishMatch();
+                } else if (simConfig.mode === 'match' && simConfig.setDuration > 0) {
+                    simConfig.timeRemaining = Math.max(0, simConfig.timeRemaining - dt);
+                    if (simConfig.timeRemaining <= 0) finishMatch();
+                }
+            }
+        }
+
+        function handleGoalScored(scorerDrone) {
+            if (simConfig.rearmRule === 'midfield') {
+                scorerDrone.strikerArmed = false;
+            }
+            if (!scorerDrone.isPlayer && scorerDrone.role === 'striker') {
+                scorerDrone.aiStrikerStage = 'return_half';
+                scorerDrone.aiStateTimer = 0;
+                scorerDrone.aiSweepSide = scorerDrone.position.x >= 0 ? 1 : -1;
+            }
+            if (scorerDrone.team === 'red') {
+                simConfig.rawGoalsRed += 1;
+            } else {
+                simConfig.rawGoalsBlue += 1;
+            }
+            recomputeTeamScores();
+            playGoalHorn();
+
+            const banner = document.getElementById('goal-banner');
+            const card = banner.firstElementChild;
+            card.className = 'bg-slate-950/88 backdrop-blur-md border border-cyan-400/80 px-3.5 py-1.5 rounded-full shadow-xl flex items-center gap-2.5 text-center';
+            document.getElementById('goal-title').className = 'font-mono-tech font-extrabold text-xs sm:text-sm text-cyan-300 tracking-wider whitespace-nowrap';
+            document.getElementById('goal-title').textContent = `${scorerDrone.team.toUpperCase()} GOAL! (+1)`;
+            document.getElementById('goal-sub').textContent = simConfig.rearmRule === 'midfield'
+                ? 'Cross midfield to re-arm'
+                : 'Continuous scoring';
+            banner.classList.remove('hidden');
+            clearTimeout(window._goalBannerTimer);
+            window._goalBannerTimer = setTimeout(() => banner.classList.add('hidden'), 1800);
+
+            if (simConfig.scoreLimit > 0 && (simConfig.scoreRed >= simConfig.scoreLimit || simConfig.scoreBlue >= simConfig.scoreLimit)) {
+                finishMatch();
+            }
+        }
+
+        function handlePenalty(team, reason) {
+            if (team === 'red') {
+                simConfig.penaltiesRed += 1;
+            } else {
+                simConfig.penaltiesBlue += 1;
+            }
+            recomputeTeamScores();
+            playPenaltyBuzzer();
+
+            const count = team === 'red' ? simConfig.penaltiesRed : simConfig.penaltiesBlue;
+            const rawDeduct = (0.8 * count).toFixed(1);
+            const roundedDeduct = Math.round(0.8 * count);
+
+            const banner = document.getElementById('goal-banner');
+            const card = banner.firstElementChild;
+            card.className = 'bg-slate-950/88 backdrop-blur-md border border-rose-500/85 px-3.5 py-1.5 rounded-full shadow-xl flex items-center gap-2.5 text-center';
+            document.getElementById('goal-title').className = 'font-mono-tech font-extrabold text-xs sm:text-sm text-rose-400 tracking-wider whitespace-nowrap';
+            document.getElementById('goal-title').textContent = `${team.toUpperCase()} PENALTY (-${roundedDeduct})`;
+            document.getElementById('goal-sub').textContent = `${reason} (${rawDeduct} → -${roundedDeduct})`;
+            banner.classList.remove('hidden');
+            clearTimeout(window._goalBannerTimer);
+            window._goalBannerTimer = setTimeout(() => banner.classList.add('hidden'), 2100);
+        }
+
+        function finishMatch() {
+            simConfig.matchEnded = true;
+            recomputeTeamScores();
+            const redDeduct = Math.round(0.8 * simConfig.penaltiesRed);
+            const blueDeduct = Math.round(0.8 * simConfig.penaltiesBlue);
+            const winText = simConfig.scoreRed > simConfig.scoreBlue
+                ? 'RED TEAM WINS!'
+                : simConfig.scoreBlue > simConfig.scoreRed
+                    ? 'BLUE TEAM WINS!'
+                    : 'DRAW MATCH!';
+            document.getElementById('end-winner-text').textContent = winText;
+            document.getElementById('end-score-red').textContent = simConfig.scoreRed;
+            document.getElementById('end-score-blue').textContent = simConfig.scoreBlue;
+            document.getElementById('end-breakdown-red').textContent = `${simConfig.rawGoalsRed} Goals • ${simConfig.penaltiesRed} Pen (-${redDeduct})`;
+            document.getElementById('end-breakdown-blue').textContent = `${simConfig.rawGoalsBlue} Goals • ${simConfig.penaltiesBlue} Pen (-${blueDeduct})`;
+            document.getElementById('end-modal').classList.remove('hidden');
+        }
+
+        // =========================================================================
+        // 6. STICK-DRIVEN 5-STEP REPEATING DEMOS & 100% PITCH GOAL PASS THROUGH
+        // =========================================================================
+        function evalStickFiveStepCycle(localT) {
+            if (localT < 0.45) {
+                return { value: 0.0, stepLabel: 'Step 1/5: 0% Center' };
+            }
+            if (localT < 1.85) {
+                const p = (localT - 0.45) / 1.40;
+                const ease = 0.5 - 0.5 * Math.cos(Math.PI * p);
+                return { value: ease, stepLabel: 'Step 2a/5: Moving to +100%' };
+            }
+            if (localT < 2.85) {
+                return { value: 1.0, stepLabel: 'Step 2b/5: Hold +100% (1.0s)' };
+            }
+            if (localT < 4.25) {
+                const p = (localT - 2.85) / 1.40;
+                const ease = 0.5 - 0.5 * Math.cos(Math.PI * p);
+                return { value: 1.0 - 2.0 * ease, stepLabel: 'Step 3a/5: Sweeping to -100%' };
+            }
+            if (localT < 6.25) {
+                return { value: -1.0, stepLabel: 'Step 3b/5: Hold -100% (2.0s)' };
+            }
+            if (localT < 7.65) {
+                const p = (localT - 6.25) / 1.40;
+                const ease = 0.5 - 0.5 * Math.cos(Math.PI * p);
+                return { value: -1.0 + ease, stepLabel: 'Step 4a/5: Returning to 0%' };
+            }
+            return { value: 0.0, stepLabel: 'Step 4b/5: Hold 0% Center (1.0s)' };
+        }
+
+        function startAxisDemo(demoName) {
+            if (demoName === 'stop') {
+                stopActiveDemo();
+                return;
+            }
+            simConfig.activeDemo = demoName;
+            simConfig.demoElapsed = 0;
+
+            if (demoName === 'gatepass') {
+                playerDrone.position.set(0, ARENA.goalY, -1.60);
+                playerDrone.prevZ = -1.60;
+                playerDrone.velocity.set(0, 0, 0);
+                playerDrone.yaw = 0;
+                playerDrone.yawRate = 0;
+                playerDrone.pitchAngle = 0;
+                playerDrone.rollAngle = 0;
+                playerDrone.targetAltitude = ARENA.goalY;
+                playerDrone.altIntegral = 0;
+                playerDrone.altHoldLocked = true;
+                playerDrone.strikerArmed = true;
+                playerDrone.goalGateState.near = 'outside';
+                playerDrone.goalGateState.far = 'outside';
+                playerDrone.goalGateEnteredPlane.near = false;
+                playerDrone.goalGateEnteredPlane.far = false;
+                syncDroneVisualTransform(playerDrone);
+            } else {
+                simConfig.demoStartPos.set(0, ARENA.goalY, -0.8);
+                simConfig.demoStartYaw = 0;
+                playerDrone.position.copy(simConfig.demoStartPos);
+                playerDrone.prevZ = simConfig.demoStartPos.z;
+                playerDrone.velocity.set(0, 0, 0);
+                playerDrone.yaw = simConfig.demoStartYaw;
+                playerDrone.yawRate = 0;
+                playerDrone.pitchAngle = 0;
+                playerDrone.rollAngle = 0;
+                playerDrone.targetAltitude = ARENA.goalY;
+                playerDrone.altIntegral = 0;
+                playerDrone.altHoldLocked = true;
+                playerDrone.goalGateState.near = 'outside';
+                playerDrone.goalGateState.far = 'outside';
+                playerDrone.goalGateEnteredPlane.near = false;
+                playerDrone.goalGateEnteredPlane.far = false;
+                syncDroneVisualTransform(playerDrone);
+            }
+
+            document.getElementById('demo-banner').classList.remove('hidden');
+            document.getElementById('demo-submenu').classList.add('hidden');
+        }
+
+        function stopActiveDemo() {
+            simConfig.activeDemo = null;
+            simConfig.demoElapsed = 0;
+            controlState.throttle = 0.5;
+            controlState.yaw = 0;
+            controlState.pitch = 0;
+            controlState.roll = 0;
+            playerDrone.targetAltitude = Math.max(0.3, Math.min(ARENA.height - 0.3, playerDrone.position.y));
+            playerDrone.altHoldLocked = true;
+            document.getElementById('demo-banner').classList.add('hidden');
+            updateGimbalVisuals();
+        }
+
+        function updateDemoSequence(dt) {
+            const demo = simConfig.activeDemo;
+            if (!demo) return;
+
+            simConfig.demoElapsed += dt;
+            const titleEl = document.getElementById('demo-banner-title');
+            const descEl = document.getElementById('demo-banner-desc');
+            const farGoalColorName = getSideTeamColor('far').toUpperCase();
+
+            if (demo === 'gatepass') {
+                controlState.throttle = 0.5;
+                controlState.yaw = 0;
+                controlState.roll = 0;
+                if (playerDrone.position.z < ARENA.goalZFar + 0.55 && simConfig.demoElapsed < 4.5) {
+                    controlState.pitch = 1.0;
+                    titleEl.textContent = 'DEMO: 100% PITCH GOAL PASS';
+                    descEl.textContent = `Pitch +100% forward at 1.80m into ${farGoalColorName} ring...`;
+                } else {
+                    controlState.pitch = 0;
+                    titleEl.textContent = 'DEMO: GOAL CLEAR — LEVELING';
+                    descEl.textContent = `Centering pitch to hover past ${farGoalColorName} Goal.`;
+                    if (simConfig.demoElapsed > 6.2) stopActiveDemo();
+                }
+                updateGimbalVisuals();
+                return;
+            }
+
+            const cycleLen = 8.65;
+            const cycleIdx = Math.floor(simConfig.demoElapsed / cycleLen);
+            const localT = simConfig.demoElapsed % cycleLen;
+
+            if (localT < dt * 1.6 && cycleIdx > 0) {
+                playerDrone.position.copy(simConfig.demoStartPos);
+                playerDrone.prevZ = simConfig.demoStartPos.z;
+                playerDrone.velocity.set(0, 0, 0);
+                playerDrone.yaw = simConfig.demoStartYaw;
+                playerDrone.yawRate = 0;
+                playerDrone.pitchAngle = 0;
+                playerDrone.rollAngle = 0;
+                playerDrone.targetAltitude = simConfig.demoStartPos.y;
+                playerDrone.altIntegral = 0;
+                playerDrone.altHoldLocked = true;
+                syncDroneVisualTransform(playerDrone);
+            }
+
+            const step = evalStickFiveStepCycle(localT);
+            controlState.throttle = 0.5;
+            controlState.yaw = 0;
+            controlState.pitch = 0;
+            controlState.roll = 0;
+
+            if (demo === 'throttle') {
+                controlState.throttle = Math.max(0, Math.min(1, 0.5 + step.value * 0.5));
+                titleEl.textContent = `THROTTLE (#${cycleIdx + 1})`;
+                descEl.textContent = `${step.stepLabel} • THR ${Math.round(controlState.throttle * 100)}%`;
+            } else if (demo === 'yaw') {
+                controlState.yaw = step.value;
+                titleEl.textContent = `YAW (#${cycleIdx + 1})`;
+                descEl.textContent = `${step.stepLabel} • YAW ${Math.round(controlState.yaw * 100)}%`;
+            } else if (demo === 'pitch') {
+                controlState.pitch = step.value;
+                titleEl.textContent = `PITCH (#${cycleIdx + 1})`;
+                descEl.textContent = `${step.stepLabel} • PIT ${Math.round(controlState.pitch * 100)}%`;
+            } else if (demo === 'roll') {
+                controlState.roll = step.value;
+                titleEl.textContent = `ROLL (#${cycleIdx + 1})`;
+                descEl.textContent = `${step.stepLabel} • ROL ${Math.round(controlState.roll * 100)}%`;
+            }
+
+            updateGimbalVisuals();
+        }
+
+        // =========================================================================
+        // 7. MODE 2 GIMBALS, AUTO-CENTERING KEYBOARD, GAMEPAD & VIEWPORT GESTURES
+        // =========================================================================
+        const stickLeftEl = document.getElementById('stick-left');
+        const stickRightEl = document.getElementById('stick-right');
+        const gimbalLeftEl = document.getElementById('gimbal-left');
+        const gimbalRightEl = document.getElementById('gimbal-right');
+        const osdPipLeftEl = document.getElementById('osd-pip-left');
+        const osdPipRightEl = document.getElementById('osd-pip-right');
+
+        function updateGimbalVisuals() {
+            const maxOffset = (gimbalLeftEl.clientWidth || 120) * 0.34;
+            const lx = controlState.yaw * maxOffset;
+            const ly = -((controlState.throttle - 0.5) * 2.0) * maxOffset;
+            stickLeftEl.style.transform = `translate(${lx.toFixed(1)}px, ${ly.toFixed(1)}px)`;
+
+            const rx = controlState.roll * maxOffset;
+            const ry = -controlState.pitch * maxOffset;
+            stickRightEl.style.transform = `translate(${rx.toFixed(1)}px, ${ry.toFixed(1)}px)`;
+
+            const osdMax = 30;
+            const olx = controlState.yaw * osdMax;
+            const oly = -((controlState.throttle - 0.5) * 2.0) * osdMax;
+            osdPipLeftEl.style.transform = `translate(${olx.toFixed(1)}px, ${oly.toFixed(1)}px)`;
+
+            const orx = controlState.roll * osdMax;
+            const ory = -controlState.pitch * osdMax;
+            osdPipRightEl.style.transform = `translate(${orx.toFixed(1)}px, ${ory.toFixed(1)}px)`;
+
+            document.getElementById('tel-thr').textContent = `${Math.round(controlState.throttle * 100)}%`;
+            document.getElementById('tel-yaw').textContent = `${Math.round(controlState.yaw * 100)}%`;
+            document.getElementById('tel-pit').textContent = `${Math.round(controlState.pitch * 100)}%`;
+            document.getElementById('tel-rol').textContent = `${Math.round(controlState.roll * 100)}%`;
+        }
+
+        let activeLeftPointer = null;
+        let activeRightPointer = null;
+
+        function updateStickFromPointer(side, clientX, clientY) {
+            initAudio();
+            if (!simConfig.matchStarted) startMatch();
+            if (simConfig.activeDemo) stopActiveDemo();
+            const el = side === 'left' ? gimbalLeftEl : gimbalRightEl;
+            const rect = el.getBoundingClientRect();
+            const cx = rect.left + rect.width * 0.5;
+            const cy = rect.top + rect.height * 0.5;
+            const radius = Math.max(20, rect.width * 0.42);
+
+            let nx = (clientX - cx) / radius;
+            let ny = (clientY - cy) / radius;
+            const mag = Math.hypot(nx, ny);
+            if (mag > 1) {
+                nx /= mag;
+                ny /= mag;
+            }
+            if (Math.abs(nx) < 0.04) nx = 0;
+            if (Math.abs(ny) < 0.04) ny = 0;
+
+            if (side === 'left') {
+                controlState.yaw = Math.max(-1, Math.min(1, nx));
+                controlState.throttle = Math.max(0, Math.min(1, 0.5 - ny * 0.5));
+            } else {
+                controlState.roll = Math.max(-1, Math.min(1, nx));
+                controlState.pitch = Math.max(-1, Math.min(1, -ny));
+            }
+            updateGimbalVisuals();
+        }
+
+        function bindGimbal(el, side) {
+            el.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                el.setPointerCapture(e.pointerId);
+                if (side === 'left') activeLeftPointer = e.pointerId;
+                else activeRightPointer = e.pointerId;
+                updateStickFromPointer(side, e.clientX, e.clientY);
+            });
+            el.addEventListener('pointermove', (e) => {
+                const id = side === 'left' ? activeLeftPointer : activeRightPointer;
+                if (id !== e.pointerId) return;
+                updateStickFromPointer(side, e.clientX, e.clientY);
+            });
+            const release = (e) => {
+                const id = side === 'left' ? activeLeftPointer : activeRightPointer;
+                if (id !== e.pointerId) return;
+                if (side === 'left') {
+                    activeLeftPointer = null;
+                    controlState.yaw = 0;
+                    controlState.throttle = 0.5;
+                } else {
+                    activeRightPointer = null;
+                    controlState.roll = 0;
+                    controlState.pitch = 0;
+                }
+                updateGimbalVisuals();
+            };
+            el.addEventListener('pointerup', release);
+            el.addEventListener('pointercancel', release);
+        }
+
+        bindGimbal(gimbalLeftEl, 'left');
+        bindGimbal(gimbalRightEl, 'right');
+
+        const keysPressed = new Set();
+
+        window.addEventListener('keydown', (e) => {
+            const code = e.code;
+            const rulesOpen = !document.getElementById('rules-drawer').classList.contains('hidden');
+            if (['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Enter'].includes(code)) {
+                if (!rulesOpen) e.preventDefault();
+            }
+            initAudio();
+            if (!rulesOpen && !simConfig.matchStarted && (code === 'Space' || code === 'Enter')) {
+                startMatch();
+                return;
+            }
+            if (!rulesOpen && code === 'KeyR') {
+                stopActiveDemo();
+                setCameraZoom(1.0);
+                resetCameraOrbit();
+                resetMatchPositions(true);
+                return;
+            }
+            if (simConfig.activeDemo && ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(code)) {
+                stopActiveDemo();
+            }
+            keysPressed.add(code);
+        });
+
+        window.addEventListener('keyup', (e) => {
+            keysPressed.delete(e.code);
+        });
+
+        function clearAllKeysAndCenter() {
+            keysPressed.clear();
+            if (activeLeftPointer === null) {
+                controlState.throttle = 0.5;
+                controlState.yaw = 0;
+            }
+            if (activeRightPointer === null) {
+                controlState.pitch = 0;
+                controlState.roll = 0;
+            }
+            updateGimbalVisuals();
+        }
+
+        window.addEventListener('blur', clearAllKeysAndCenter);
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) clearAllKeysAndCenter();
+        });
+
+        function pollKeyboardAndGamepad(dt) {
+            if (simConfig.activeDemo) return;
+
+            let gpConnected = false;
+            let gpThr = null, gpYaw = null, gpPitch = null, gpRoll = null;
+            if (navigator.getGamepads) {
+                const pads = navigator.getGamepads();
+                for (let i = 0; i < pads.length; i++) {
+                    const gp = pads[i];
+                    if (gp && gp.connected) {
+                        gpConnected = true;
+                        const dz = (v) => (Math.abs(v) < 0.12 ? 0 : v);
+                        const lx = dz(gp.axes[0] || 0);
+                        const ly = dz(gp.axes[1] || 0);
+                        const rx = dz(gp.axes[2] || 0);
+                        const ry = dz(gp.axes[3] || 0);
+                        if (lx !== 0 || ly !== 0 || rx !== 0 || ry !== 0) {
+                            gpYaw = lx;
+                            gpThr = Math.max(0, Math.min(1, 0.5 - ly * 0.5));
+                            gpRoll = rx;
+                            gpPitch = -ry;
+                        }
+                        break;
+                    }
+                }
+            }
+            document.getElementById('lcd-gp').textContent = gpConnected ? 'GAMEPAD RDY' : 'TOUCH / KB';
+
+            if (!simConfig.matchStarted) return;
+
+            const thrUp = keysPressed.has('KeyW');
+            const thrDn = keysPressed.has('KeyS');
+            const yawR = keysPressed.has('KeyD');
+            const yawL = keysPressed.has('KeyA');
+            const pitF = keysPressed.has('ArrowUp');
+            const pitB = keysPressed.has('ArrowDown');
+            const rolR = keysPressed.has('ArrowRight');
+            const rolL = keysPressed.has('ArrowLeft');
+
+            const hasThrKey = thrUp || thrDn;
+            const hasYawKey = yawR || yawL;
+            const hasPitKey = pitF || pitB;
+            const hasRolKey = rolR || rolL;
+
+            const targetThr = hasThrKey
+                ? (thrUp && !thrDn ? 1.0 : (!thrUp && thrDn ? 0.0 : 0.5))
+                : (gpThr !== null ? gpThr : (activeLeftPointer === null ? 0.5 : controlState.throttle));
+
+            const targetYaw = hasYawKey
+                ? ((yawR ? 1.0 : 0.0) - (yawL ? 1.0 : 0.0))
+                : (gpYaw !== null ? gpYaw : (activeLeftPointer === null ? 0.0 : controlState.yaw));
+
+            const targetPitch = hasPitKey
+                ? ((pitF ? 1.0 : 0.0) - (pitB ? 1.0 : 0.0))
+                : (gpPitch !== null ? gpPitch : (activeRightPointer === null ? 0.0 : controlState.pitch));
+
+            const targetRoll = hasRolKey
+                ? ((rolR ? 1.0 : 0.0) - (rolL ? 1.0 : 0.0))
+                : (gpRoll !== null ? gpRoll : (activeRightPointer === null ? 0.0 : controlState.roll));
+
+            const rate = Math.min(1, dt * 16);
+            controlState.throttle += (targetThr - controlState.throttle) * rate;
+            controlState.yaw += (targetYaw - controlState.yaw) * rate;
+            controlState.pitch += (targetPitch - controlState.pitch) * rate;
+            controlState.roll += (targetRoll - controlState.roll) * rate;
+
+            if (!hasThrKey && gpThr === null && activeLeftPointer === null && Math.abs(controlState.throttle - 0.5) < 0.008) {
+                controlState.throttle = 0.5;
+            }
+            if (!hasYawKey && gpYaw === null && activeLeftPointer === null && Math.abs(controlState.yaw) < 0.008) {
+                controlState.yaw = 0;
+            }
+            if (!hasPitKey && gpPitch === null && activeRightPointer === null && Math.abs(controlState.pitch) < 0.008) {
+                controlState.pitch = 0;
+            }
+            if (!hasRolKey && gpRoll === null && activeRightPointer === null && Math.abs(controlState.roll) < 0.008) {
+                controlState.roll = 0;
+            }
+        }
+
+        // One-Finger Drag Camera Orbit + Two-Finger Pinch Zoom (0.50x to 2.50x)
+        let cameraZoom = 1.0;
+        let camOrbitYaw = 0.0;
+        let camOrbitPitch = 0.0;
+        let isSingleDrag = false;
+        let lastDragX = 0;
+        let lastDragY = 0;
+        let pinchStartDist = 0;
+        let pinchStartZoom = 1.0;
+
+        function setCameraZoom(nextZoom) {
+            cameraZoom = Math.max(0.50, Math.min(2.50, nextZoom));
+            document.getElementById('tel-zoom').textContent = `${cameraZoom.toFixed(2)}x`;
+        }
+
+        function resetCameraOrbit() {
+            camOrbitYaw = 0.0;
+            camOrbitPitch = 0.0;
+            document.getElementById('orbit-indicator').classList.add('hidden');
+        }
+
+        function applyAngleDragDelta(dx, dy) {
+            camOrbitYaw = Math.max(-1.35, Math.min(1.35, camOrbitYaw - dx * 0.0055));
+            camOrbitPitch = Math.max(-0.55, Math.min(0.75, camOrbitPitch + dy * 0.0045));
+            const moved = Math.abs(camOrbitYaw) > 0.015 || Math.abs(camOrbitPitch) > 0.015;
+            document.getElementById('orbit-indicator').classList.toggle('hidden', !moved);
+        }
+
+        canvasMount.addEventListener('mousedown', (e) => {
+            if (e.button !== 0) return;
+            isSingleDrag = true;
+            lastDragX = e.clientX;
+            lastDragY = e.clientY;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!isSingleDrag) return;
+            const dx = e.clientX - lastDragX;
+            const dy = e.clientY - lastDragY;
+            lastDragX = e.clientX;
+            lastDragY = e.clientY;
+            applyAngleDragDelta(dx, dy);
+        });
+
+        window.addEventListener('mouseup', () => {
+            isSingleDrag = false;
+        });
+
+        canvasMount.addEventListener('touchstart', (e) => {
+            if (e.touches.length === 2) {
+                isSingleDrag = false;
+                const dx = e.touches[0].clientX - e.touches[1].clientX;
+                const dy = e.touches[0].clientY - e.touches[1].clientY;
+                pinchStartDist = Math.hypot(dx, dy);
+                pinchStartZoom = cameraZoom;
+            } else if (e.touches.length === 1) {
+                isSingleDrag = true;
+                lastDragX = e.touches[0].clientX;
+                lastDragY = e.touches[0].clientY;
+            }
+        }, { passive: true });
+
+        canvasMount.addEventListener('touchmove', (e) => {
+            if (e.touches.length === 2) {
+                isSingleDrag = false;
+                const dx = e.touches[0].clientX - e.touches[1].clientX;
+                const dy = e.touches[0].clientY - e.touches[1].clientY;
+                const dist = Math.hypot(dx, dy);
+                if (pinchStartDist > 10) {
+                    setCameraZoom(pinchStartZoom * (dist / pinchStartDist));
+                }
+            } else if (e.touches.length === 1 && isSingleDrag) {
+                const dx = e.touches[0].clientX - lastDragX;
+                const dy = e.touches[0].clientY - lastDragY;
+                lastDragX = e.touches[0].clientX;
+                lastDragY = e.touches[0].clientY;
+                applyAngleDragDelta(dx, dy);
+            }
+        }, { passive: true });
+
+        canvasMount.addEventListener('touchend', (e) => {
+            if (e.touches.length === 1) {
+                isSingleDrag = true;
+                lastDragX = e.touches[0].clientX;
+                lastDragY = e.touches[0].clientY;
+                pinchStartDist = 0;
+            } else if (e.touches.length === 0) {
+                isSingleDrag = false;
+                pinchStartDist = 0;
+            }
+        }, { passive: true });
+
+        canvasMount.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const factor = e.deltaY > 0 ? 0.92 : 1.08;
+            setCameraZoom(cameraZoom * factor);
+        }, { passive: false });
+
+        function updateCamera(dt) {
+            const fpvOverlay = document.getElementById('fpv-crosshair');
+            const targetFov = Math.max(24, Math.min(82, 54 / cameraZoom));
+            camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 12);
+            camera.updateProjectionMatrix();
+
+            if (simConfig.cameraMode === 'los') {
+                fpvOverlay.classList.add('hidden');
+                const baseRadius = 5.6;
+                const targetPos = new THREE.Vector3(
+                    Math.sin(camOrbitYaw) * baseRadius,
+                    ARENA.goalY + Math.sin(camOrbitPitch) * 2.4,
+                    -Math.cos(camOrbitYaw) * baseRadius
+                );
+                camera.position.lerp(targetPos, Math.min(1, dt * 10));
+                camera.lookAt(0, ARENA.goalY, 0);
+            } else if (simConfig.cameraMode === 'chase') {
+                fpvOverlay.classList.add('hidden');
+                const basis = getHorizontalBasis(playerDrone.yaw);
+                const dist = 1.65 / Math.sqrt(cameraZoom);
+                const orbitYaw = playerDrone.yaw + camOrbitYaw;
+                const dirX = Math.sin(orbitYaw);
+                const dirZ = Math.cos(orbitYaw);
+                const desiredPos = new THREE.Vector3(
+                    playerDrone.position.x - dirX * dist,
+                    playerDrone.position.y + 0.55 + camOrbitPitch * 1.1,
+                    playerDrone.position.z - dirZ * dist
+                );
+                camera.position.lerp(desiredPos, Math.min(1, dt * 8.5));
+                camera.lookAt(
+                    playerDrone.position.x + basis.fx * 0.7,
+                    playerDrone.position.y + 0.25,
+                    playerDrone.position.z + basis.fz * 0.7
+                );
+            } else {
+                fpvOverlay.classList.remove('hidden');
+                const basis = getHorizontalBasis(playerDrone.yaw + camOrbitYaw);
+                camera.position.set(
+                    playerDrone.position.x + basis.fx * 0.06,
+                    playerDrone.position.y + 0.02,
+                    playerDrone.position.z + basis.fz * 0.06
+                );
+                const upTilt = THREE.MathUtils.degToRad(18) + camOrbitPitch * 0.65;
+                const lookTarget = new THREE.Vector3(
+                    camera.position.x + basis.fx * 3.0,
+                    camera.position.y + Math.sin(upTilt) * 3.0,
+                    camera.position.z + basis.fz * 3.0
+                );
+                camera.lookAt(lookTarget);
+
+                const horizonEl = document.getElementById('fpv-horizon-line');
+                const rollDeg = THREE.MathUtils.radToDeg(playerDrone.rollAngle);
+                const pitchPx = THREE.MathUtils.radToDeg(playerDrone.pitchAngle) * 1.4;
+                horizonEl.style.transform = `translateY(${pitchPx.toFixed(1)}px) rotate(${rollDeg.toFixed(1)}deg)`;
+            }
+        }
+
+        // =========================================================================
+        // 8. FULL-AREA HIDE RADIO TOGGLE, RULES MODAL & UI EVENT WIRING
+        // =========================================================================
+        function setRadioVisibility(visible) {
+            simConfig.radioVisible = visible;
+            const deck = document.getElementById('radio-deck');
+            const osdOverlay = document.getElementById('osd-stick-overlay');
+            const topBtn = document.getElementById('btn-radio-toggle');
+            const quickBtn = document.getElementById('quick-radio');
+
+            if (visible) {
+                deck.classList.remove('hidden');
+                viewportEl.classList.remove('flex-1', 'h-full');
+                viewportEl.classList.add('h-[64%]');
+                osdOverlay.classList.add('hidden');
+                topBtn.textContent = 'RADIO: ON';
+                quickBtn.textContent = 'HIDE RADIO';
+                if (document.fullscreenElement || document.webkitFullscreenElement) {
+                    try {
+                        const exitFn = document.exitFullscreen || document.webkitExitFullscreen;
+                        if (exitFn) exitFn.call(document).catch(() => {});
+                    } catch (e) {}
+                }
+            } else {
+                deck.classList.add('hidden');
+                viewportEl.classList.remove('h-[64%]');
+                viewportEl.classList.add('flex-1', 'h-full');
+                osdOverlay.classList.remove('hidden');
+                topBtn.textContent = 'RADIO: OFF';
+                quickBtn.textContent = 'SHOW RADIO';
+                try {
+                    const reqFn = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
+                    if (reqFn && !document.fullscreenElement && !document.webkitFullscreenElement) {
+                        reqFn.call(document.documentElement).catch(() => {});
+                    }
+                } catch (e) {}
+            }
+
+            handleResize();
+            requestAnimationFrame(handleResize);
+            setTimeout(handleResize, 120);
+        }
+
+        function setCameraMode(mode) {
+            simConfig.cameraMode = mode;
+            resetCameraOrbit();
+            const activeCls = 'px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-cyan-400/60 bg-cyan-500/25 text-cyan-200 transition shadow';
+            const idleCls = 'px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-slate-700 bg-slate-900/80 text-slate-300 hover:border-cyan-400 transition shadow';
+            document.getElementById('btn-cam-los').className = mode === 'los' ? activeCls : idleCls;
+            document.getElementById('btn-cam-chase').className = mode === 'chase' ? activeCls : idleCls;
+            document.getElementById('btn-cam-fpv').className = mode === 'fpv' ? activeCls : idleCls;
+        }
+
+        function setGameMode(mode) {
+            simConfig.mode = mode;
+            const activeCls = 'px-2 py-1 rounded bg-cyan-500/25 border border-cyan-400/60 text-cyan-200 font-mono-tech text-[10px] sm:text-xs font-bold transition';
+            const idleCls = 'px-2 py-1 rounded bg-slate-900/85 border border-slate-700 text-slate-300 hover:border-cyan-400 font-mono-tech text-[10px] sm:text-xs font-bold transition';
+            document.getElementById('mode-match').className = mode === 'match' ? activeCls : idleCls;
+            document.getElementById('mode-drill').className = mode === 'drill' ? activeCls : idleCls;
+            document.getElementById('mode-training').className = mode === 'training' ? activeCls : idleCls;
+            buildRoster();
+            resetMatchPositions(true);
+        }
+
+        const draftRules = {
+            mode: simConfig.mode,
+            setDuration: simConfig.setDuration,
+            scoreLimit: simConfig.scoreLimit,
+            team: simConfig.playerTeam,
+            aiSkill: simConfig.aiSkill,
+            role: simConfig.playerRole,
+            rearm: simConfig.rearmRule,
+            flight: simConfig.flightMode,
+            altHold: simConfig.altHoldEnabled,
+            expo: simConfig.controlExpo
+        };
+
+        function syncRulesModalButtons() {
+            const setGroup = (attr, val) => {
+                document.querySelectorAll(`[data-${attr}]`).forEach((btn) => {
+                    const isMatch = String(btn.getAttribute(`data-${attr}`)) === String(val);
+                    btn.className = isMatch
+                        ? 'rule-btn py-1.5 px-2 rounded-lg bg-cyan-500/25 border border-cyan-400/60 font-mono-tech font-bold text-[10px] sm:text-[11px] text-cyan-200'
+                        : 'rule-btn py-1.5 px-2 rounded-lg bg-slate-800 border border-slate-700 font-mono-tech font-bold text-[10px] sm:text-[11px] text-slate-300';
+                });
+            };
+            setGroup('rule-mode', draftRules.mode);
+            setGroup('rule-time', draftRules.setDuration);
+            setGroup('rule-limit', draftRules.scoreLimit);
+            setGroup('rule-team', draftRules.team);
+            setGroup('rule-ai', draftRules.aiSkill);
+            setGroup('rule-role', draftRules.role);
+            setGroup('rule-rearm', draftRules.rearm);
+            setGroup('rule-flight', draftRules.flight);
+            setGroup('rule-althold', draftRules.altHold ? 'on' : 'off');
+            setGroup('rule-expo', draftRules.expo);
+        }
+
+        document.querySelectorAll('[data-rule-mode]').forEach((b) => b.addEventListener('click', () => { draftRules.mode = b.getAttribute('data-rule-mode'); syncRulesModalButtons(); }));
+        document.querySelectorAll('[data-rule-time]').forEach((b) => b.addEventListener('click', () => { draftRules.setDuration = Number(b.getAttribute('data-rule-time')); syncRulesModalButtons(); }));
+        document.querySelectorAll('[data-rule-limit]').forEach((b) => b.addEventListener('click', () => { draftRules.scoreLimit = Number(b.getAttribute('data-rule-limit')); syncRulesModalButtons(); }));
+        document.querySelectorAll('[data-rule-team]').forEach((b) => b.addEventListener('click', () => { draftRules.team = b.getAttribute('data-rule-team'); syncRulesModalButtons(); }));
+        document.querySelectorAll('[data-rule-ai]').forEach((b) => b.addEventListener('click', () => { draftRules.aiSkill = b.getAttribute('data-rule-ai'); syncRulesModalButtons(); }));
+        document.querySelectorAll('[data-rule-role]').forEach((b) => b.addEventListener('click', () => { draftRules.role = b.getAttribute('data-rule-role'); syncRulesModalButtons(); }));
+        document.querySelectorAll('[data-rule-rearm]').forEach((b) => b.addEventListener('click', () => { draftRules.rearm = b.getAttribute('data-rule-rearm'); syncRulesModalButtons(); }));
+        document.querySelectorAll('[data-rule-flight]').forEach((b) => b.addEventListener('click', () => { draftRules.flight = b.getAttribute('data-rule-flight'); syncRulesModalButtons(); }));
+        document.querySelectorAll('[data-rule-althold]').forEach((b) => b.addEventListener('click', () => { draftRules.altHold = b.getAttribute('data-rule-althold') === 'on'; syncRulesModalButtons(); }));
+        document.querySelectorAll('[data-rule-expo]').forEach((b) => b.addEventListener('click', () => { draftRules.expo = Number(b.getAttribute('data-rule-expo')); syncRulesModalButtons(); }));
+
+        document.getElementById('btn-open-rules').addEventListener('click', () => {
+            draftRules.mode = simConfig.mode;
+            draftRules.setDuration = simConfig.setDuration;
+            draftRules.scoreLimit = simConfig.scoreLimit;
+            draftRules.team = simConfig.playerTeam;
+            draftRules.aiSkill = simConfig.aiSkill;
+            draftRules.role = simConfig.playerRole;
+            draftRules.rearm = simConfig.rearmRule;
+            draftRules.flight = simConfig.flightMode;
+            draftRules.altHold = simConfig.altHoldEnabled;
+            draftRules.expo = simConfig.controlExpo;
+            syncRulesModalButtons();
+            document.getElementById('rules-drawer').classList.remove('hidden');
+        });
+
+        document.getElementById('btn-close-rules').addEventListener('click', () => {
+            document.getElementById('rules-drawer').classList.add('hidden');
+        });
+
+        document.getElementById('btn-reset-rules-defaults').addEventListener('click', () => {
+            draftRules.mode = 'match';
+            draftRules.setDuration = 180;
+            draftRules.scoreLimit = 0;
+            draftRules.team = 'red';
+            draftRules.aiSkill = 'club';
+            draftRules.role = 'striker';
+            draftRules.rearm = 'midfield';
+            draftRules.flight = 'angle';
+            draftRules.altHold = true;
+            draftRules.expo = 0.6;
+            syncRulesModalButtons();
+        });
+
+        document.getElementById('btn-apply-rules').addEventListener('click', () => {
+            stopActiveDemo();
+            simConfig.setDuration = draftRules.setDuration;
+            simConfig.scoreLimit = draftRules.scoreLimit;
+            simConfig.playerTeam = draftRules.team;
+            simConfig.aiSkill = draftRules.aiSkill;
+            simConfig.playerRole = draftRules.role;
+            simConfig.rearmRule = draftRules.rearm;
+            simConfig.flightMode = draftRules.flight;
+            simConfig.altHoldEnabled = draftRules.altHold;
+            simConfig.controlExpo = draftRules.expo;
+
+            document.getElementById('btn-flight-mode').textContent = simConfig.flightMode.toUpperCase();
+            document.getElementById('lcd-mode').textContent = simConfig.flightMode.toUpperCase();
+
+            setGameMode(draftRules.mode);
+            document.getElementById('rules-drawer').classList.add('hidden');
+        });
+
+        document.getElementById('btn-start-match').addEventListener('click', startMatch);
+
+        document.getElementById('btn-cam-los').addEventListener('click', () => setCameraMode('los'));
+        document.getElementById('btn-cam-chase').addEventListener('click', () => setCameraMode('chase'));
+        document.getElementById('btn-cam-fpv').addEventListener('click', () => setCameraMode('fpv'));
+
+        document.getElementById('btn-flight-mode').addEventListener('click', () => {
+            simConfig.flightMode = simConfig.flightMode === 'angle' ? 'acro' : 'angle';
+            document.getElementById('btn-flight-mode').textContent = simConfig.flightMode.toUpperCase();
+            document.getElementById('lcd-mode').textContent = simConfig.flightMode.toUpperCase();
+        });
+
+        document.getElementById('btn-radio-toggle').addEventListener('click', () => setRadioVisibility(!simConfig.radioVisible));
+        document.getElementById('quick-radio').addEventListener('click', () => setRadioVisibility(!simConfig.radioVisible));
+
+        document.getElementById('btn-slowmo').addEventListener('click', () => {
+            simConfig.timeScale = simConfig.timeScale === 1.0 ? 0.5 : (simConfig.timeScale === 0.5 ? 0.25 : 1.0);
+            document.getElementById('btn-slowmo').textContent = `${simConfig.timeScale.toFixed(2).replace(/\.00$/, '.0')}x`;
+        });
+
+        document.getElementById('btn-audio').addEventListener('click', () => {
+            initAudio();
+            simConfig.audioEnabled = !simConfig.audioEnabled;
+            document.getElementById('btn-audio').textContent = simConfig.audioEnabled ? 'SFX: ON' : 'SFX: OFF';
+        });
+
+        document.getElementById('btn-demo-menu').addEventListener('click', (e) => {
+            e.stopPropagation();
+            document.getElementById('demo-submenu').classList.toggle('hidden');
+        });
+        document.addEventListener('click', (e) => {
+            const sub = document.getElementById('demo-submenu');
+            if (!sub.contains(e.target) && e.target.id !== 'btn-demo-menu') {
+                sub.classList.add('hidden');
+            }
+        });
+        document.querySelectorAll('[data-demo]').forEach((btn) => {
+            btn.addEventListener('click', () => startAxisDemo(btn.getAttribute('data-demo')));
+        });
+        document.getElementById('btn-stop-demo-inline').addEventListener('click', stopActiveDemo);
+
+        document.getElementById('mode-match').addEventListener('click', () => setGameMode('match'));
+        document.getElementById('mode-drill').addEventListener('click', () => setGameMode('drill'));
+        document.getElementById('mode-training').addEventListener('click', () => setGameMode('training'));
+
+        document.getElementById('quick-hover').addEventListener('click', () => {
+            if (!simConfig.matchStarted) startMatch();
+            stopActiveDemo();
+            controlState.throttle = 0.5;
+            controlState.yaw = 0;
+            controlState.pitch = 0;
+            controlState.roll = 0;
+            playerDrone.velocity.set(0, 0, 0);
+            playerDrone.pitchAngle = 0;
+            playerDrone.rollAngle = 0;
+            playerDrone.targetAltitude = Math.max(0.35, Math.min(ARENA.height - 0.35, playerDrone.position.y));
+            playerDrone.altHoldLocked = true;
+            updateGimbalVisuals();
+        });
+
+        document.getElementById('quick-reset').addEventListener('click', () => {
+            stopActiveDemo();
+            setCameraZoom(1.0);
+            resetCameraOrbit();
+            resetMatchPositions(true);
+        });
+
+        document.getElementById('btn-play-again').addEventListener('click', () => resetMatchPositions(true));
+
+        function updateHUD() {
+            recomputeTeamScores();
+            const redDeduct = Math.round(0.8 * simConfig.penaltiesRed);
+            const blueDeduct = Math.round(0.8 * simConfig.penaltiesBlue);
+            document.getElementById('score-red').textContent = simConfig.scoreRed;
+            document.getElementById('score-blue').textContent = simConfig.scoreBlue;
+            document.getElementById('meta-red').textContent = `G:${simConfig.rawGoalsRed} P:${simConfig.penaltiesRed} (-${redDeduct})`;
+            document.getElementById('meta-blue').textContent = `G:${simConfig.rawGoalsBlue} P:${simConfig.penaltiesBlue} (-${blueDeduct})`;
+
+            const displaySec = simConfig.mode === 'drill'
+                ? Math.ceil(simConfig.timeRemaining)
+                : (simConfig.setDuration > 0 ? Math.ceil(simConfig.timeRemaining) : null);
+
+            if (!simConfig.matchStarted) {
+                if (displaySec === null) {
+                    document.getElementById('match-clock').textContent = 'FREE';
+                } else {
+                    const mins = Math.floor(displaySec / 60);
+                    const secs = displaySec % 60;
+                    document.getElementById('match-clock').textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+                }
+                document.getElementById('clock-label').textContent = 'PAUSED';
+            } else if (displaySec === null) {
+                document.getElementById('match-clock').textContent = 'FREE';
+                document.getElementById('clock-label').textContent = 'NO LIMIT';
+            } else {
+                const mins = Math.floor(displaySec / 60);
+                const secs = displaySec % 60;
+                document.getElementById('match-clock').textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+                document.getElementById('clock-label').textContent = simConfig.mode === 'drill' ? '60s DRILL' : 'TIME';
+            }
+
+            document.getElementById('tel-alt').textContent = `${Math.max(0, playerDrone.position.y).toFixed(2)}m`;
+
+            document.getElementById('bar-m1').style.width = `${Math.round(playerDrone.motorOutputs[0] * 100)}%`;
+            document.getElementById('bar-m2').style.width = `${Math.round(playerDrone.motorOutputs[1] * 100)}%`;
+            document.getElementById('bar-m3').style.width = `${Math.round(playerDrone.motorOutputs[2] * 100)}%`;
+            document.getElementById('bar-m4').style.width = `${Math.round(playerDrone.motorOutputs[3] * 100)}%`;
+
+            const badge = document.getElementById('striker-badge');
+            const hint = document.getElementById('striker-hint');
+            const farGoalColor = getSideTeamColor('far') === 'blue' ? 'Blue Goal' : 'Red Goal';
+
+            if (!simConfig.matchStarted) {
+                badge.textContent = 'GROUNDED';
+                badge.className = 'px-1.5 py-0.2 rounded bg-amber-500/20 border border-amber-400/50 text-amber-300 font-mono-tech font-bold';
+                hint.textContent = 'Press START (or Space/Enter) to launch';
+            } else if (playerDrone.role !== 'striker') {
+                badge.textContent = `${playerDrone.role.toUpperCase()} ACTIVE`;
+                badge.className = 'px-1.5 py-0.2 rounded bg-sky-500/20 border border-sky-400/50 text-sky-300 font-mono-tech font-bold';
+                hint.textContent = `Supporting ${simConfig.playerTeam.toUpperCase()} Striker`;
+            } else if (playerDrone.strikerArmed || simConfig.rearmRule === 'continuous') {
+                badge.textContent = 'STRIKER ARMED';
+                badge.className = 'px-1.5 py-0.2 rounded bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-mono-tech font-bold';
+                hint.textContent = simConfig.mode === 'drill'
+                    ? `60s Drill: Beat AI Keeper & pass through ${farGoalColor}`
+                    : `Pass front-to-back through ${farGoalColor}`;
+            } else {
+                badge.textContent = 'RE-ARM AT MIDFIELD';
+                badge.className = 'px-1.5 py-0.2 rounded bg-amber-500/20 border border-amber-400/50 text-amber-300 font-mono-tech font-bold';
+                hint.textContent = 'Cross midfield (Z = 0m) to re-arm Striker';
+            }
+        }
+
+        function handleResize() {
+            const w = viewportEl.clientWidth || window.innerWidth;
+            const h = viewportEl.clientHeight || window.innerHeight;
+            if (w <= 0 || h <= 0) return;
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h, false);
+            updateGimbalVisuals();
+        }
+
+        window.addEventListener('resize', handleResize);
+        document.addEventListener('fullscreenchange', handleResize);
+        document.addEventListener('webkitfullscreenchange', handleResize);
+
+        buildRoster();
+        setCameraMode('chase');
+        handleResize();
+
+        let lastFrameTime = performance.now();
+        let simElapsedSec = 0;
+
+        function animate(now) {
+            requestAnimationFrame(animate);
+            const rawDt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
+            lastFrameTime = now;
+            const dt = rawDt * simConfig.timeScale;
+            simElapsedSec += dt;
+
+            pollKeyboardAndGamepad(dt);
+            updateDemoSequence(dt);
+            stepPhysics(dt, simElapsedSec);
+            updateGimbalVisuals();
+            updateCamera(rawDt);
+            updateHUD();
+            renderer.render(scene, camera);
+        }
+
+        requestAnimationFrame(animate);
+    </script>
+</body>
+</html>
