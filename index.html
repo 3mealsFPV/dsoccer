@@ -87,7 +87,7 @@
                 </div>
                 <div id="striker-status-bar" class="flex items-center gap-1.5 bg-slate-950/75 backdrop-blur-md border border-slate-800/80 px-2 py-0.5 rounded-lg text-[9px] sm:text-[10px]">
                     <span id="striker-badge" class="px-1.5 py-0.2 rounded bg-amber-500/20 border border-amber-400/50 text-amber-300 font-mono-tech font-bold">GROUNDED</span>
-                    <span id="striker-hint" class="text-slate-300 truncate">Press START (or Space/Enter) to launch</span>
+                    <span id="striker-hint" class="text-slate-300 truncate">Move any stick or press START to launch</span>
                 </div>
             </div>
 
@@ -409,9 +409,9 @@
                     </div>
 
                     <ul class="list-disc list-inside text-slate-300 space-y-1 text-[11px]">
-                        <li><strong>Pre-Start Grid &amp; Launch:</strong> All drones rest on the ground at Z = ±2.50m until <strong>START</strong> is pressed, launching the countdown timer and AI pilots.</li>
-                        <li><strong>AI Pilot Skill Tiers:</strong> <em>Rookie</em> keeps full speed with gentler, slower-reacting AI; <em>Normal</em> balances feints, repositioning &amp; goal defense; <em>Pro</em> drives the Striker in direct high-speed goal charges, flying immediately below or beside the goal after scoring to re-arm behind center &amp; repeat.</li>
-                        <li><strong>Goal &amp; Defender/Keeper Penalties:</strong> Front-to-back Striker pass-through scores +1. Partial pass reversals, opposite-direction Striker entries, or Defenders/Keepers entering their own goal from the back incur +1 penalty, deducting <code class="text-rose-300">Math.round(0.8 × penalties)</code>.</li>
+                        <li><strong>Pre-Start Grid &amp; Launch:</strong> All drones rest on the ground at Z = ±2.50m until <strong>START</strong> is pressed or any stick input is given (touch, keyboard, Xbox, or RC radio).</li>
+                        <li><strong>AI Pilot Skill Tiers:</strong> <em>Rookie</em> keeps full speed with gentler, slower-reacting AI; <em>Normal</em> balances feints, repositioning &amp; goal defense; <em>Pro</em> drives high-speed Striker charges and gives opponent-side Keeper &amp; Defender ultra-responsive goal protection.</li>
+                        <li><strong>Strict Center Goal &amp; Penalty Detection:</strong> Only clean center-core pass-throughs count as goals or penalties; outer-ring knocks bounce physically without false triggers. Penalties deduct <code class="text-rose-300">Math.round(0.8 × penalties)</code>.</li>
                     </ul>
                 </div>
 
@@ -520,6 +520,8 @@
             roll: 0
         };
 
+        let gpStandbyAxes = null;
+
         const ARENA = {
             width: 4.0,
             length: 8.0,
@@ -532,6 +534,9 @@
             goalInnerR: 0.15,   // 30cm inner opening
             goalOuterR: 0.25,   // 50cm outer ring
             goalTubeR: 0.05,
+            goalDetectR: 0.095, // Strict center-only entry detection radius (9.5cm)
+            goalExitR: 0.115,   // Strict center-only exit corridor radius (11.5cm)
+            goalClearDepth: 0.13, // Minimum clear depth past goal plane
             droneRadius: 0.10,  // 20cm spherical cage
             groundY: 0.10       // Resting height on floor
         };
@@ -1337,6 +1342,7 @@
             if (simConfig.matchStarted) return;
             initAudio();
             simConfig.matchStarted = true;
+            gpStandbyAxes = null;
 
             drones.forEach((d) => {
                 if (!d.active) return;
@@ -1355,6 +1361,7 @@
 
         function resetMatchPositions(fullScoreReset = true) {
             simConfig.matchStarted = false;
+            gpStandbyAxes = null;
 
             if (fullScoreReset) {
                 simConfig.rawGoalsRed = 0;
@@ -1526,7 +1533,7 @@
 
             // PRO AI STRIKER:
             // 1) Charge straight through the goal ring (pushing through blockers)
-            // 2) Immediately upon scoring, fly straight down below the goal (Y = 0.85m) or beside it (X = ±0.85m),
+            // 2) Immediately upon scoring, fly straight down below the goal (Y = 0.82m) or beside it (X = ±0.85m),
             //    sprint back behind the center line (Z = 0) to re-arm, and immediately charge again.
             if (isPro) {
                 if (drone.aiStrikerStage === 'return_half' || !drone.strikerArmed) {
@@ -1540,11 +1547,9 @@
                         return new THREE.Vector3(0.0, ARENA.goalY, clearExitZ);
                     }
 
-                    // Determine how far in front of the goal plane the drone currently is (+ = front/court side, - = behind goal)
                     const distInFrontOfGoal = (enemyGoalZ - drone.position.z) * attackDirZ;
 
                     if (drone.aiReturnBypassMode === 'side') {
-                        // Fly wide beside the goal torus (|X| >= 0.56m) before crossing back past the goal plane
                         if (distInFrontOfGoal < 0.42) {
                             if (Math.abs(drone.position.x) < 0.56) {
                                 return new THREE.Vector3(wideSideX, 1.35, drone.position.z);
@@ -1552,20 +1557,16 @@
                             return new THREE.Vector3(wideSideX, 1.35, enemyGoalZ - attackDirZ * 0.65);
                         }
                     } else {
-                        // Default 'down': Drop straight down below the goal ring (Y <= 1.25m, well clear of the 0.25m torus)
-                        // while simultaneously flying back toward the center line
                         if (distInFrontOfGoal < 0.45 && drone.position.y > 1.22) {
                             return new THREE.Vector3(drone.position.x * 0.5, 0.82, enemyGoalZ - attackDirZ * 0.55);
                         }
                     }
 
-                    // Once safely below or beside the goal plane, sprint straight back behind the center line (Z = 0)
                     const returnX = drone.aiReturnBypassMode === 'side' ? wideSideX * 0.35 : 0.0;
                     const returnY = distInFrontOfGoal < 0.85 ? 0.88 : ARENA.goalY;
                     return new THREE.Vector3(returnX, returnY, ownHalfZ);
                 }
 
-                // Armed and attacking: if behind the goal plane outside the ring aperture, drop below/beside first so we never enter from behind
                 const behindGoalPlane = (drone.position.z - enemyGoalZ) * attackDirZ > 0.04;
                 if (behindGoalPlane && radialOffCenter > ARENA.goalInnerR * 0.92) {
                     if (drone.position.y > 1.22 && Math.abs(drone.position.x) < 0.56) {
@@ -1574,7 +1575,6 @@
                     return new THREE.Vector3(wideSideX, ARENA.goalY, frontGateZ);
                 }
 
-                // Pure straight charge through (0, 1.80m) goal ring
                 drone.aiStrikerStage = 'rush_goal';
                 return new THREE.Vector3(0.0, ARENA.goalY, clearExitZ);
             }
@@ -1705,6 +1705,10 @@
             const isNear = drone.side === 'near';
             const isRookie = simConfig.aiSkill === 'rookie';
             const isPro = simConfig.aiSkill === 'pro';
+            // In Pro skill, only the opponent-side (far) Keeper & Defender get ultra-responsive protection;
+            // player-side (near) AI Keeper & Defender remain at standard Normal responsiveness.
+            const isProOpponentGuard = isPro && !isNear && (drone.role === 'keeper' || drone.role === 'defender');
+            const isProPlayerGuard = isPro && isNear && (drone.role === 'keeper' || drone.role === 'defender');
             const attackDirZ = isNear ? 1 : -1;
             const frontDirZ = isNear ? 1 : -1;
             const enemyGoalZ = isNear ? ARENA.goalZFar : ARENA.goalZNear;
@@ -1713,6 +1717,12 @@
             if (drone.collisionRecoverTimer > 0) {
                 drone.collisionRecoverTimer = Math.max(0, drone.collisionRecoverTimer - dt);
             }
+
+            const guardKpBase = isProPlayerGuard ? 3.6 : params.kpPos;
+            const guardKdBase = isProPlayerGuard ? 2.75 : params.kdVel;
+            const guardMaxSpdBase = isProPlayerGuard ? 2.85 : params.maxSpeed;
+            const guardTrackBase = isProPlayerGuard ? 0.34 : params.guardTrackScale;
+            const guardYawBase = isProPlayerGuard ? 1.0 : params.yawMult;
 
             let targetPos;
             let kpPos = params.kpPos;
@@ -1724,68 +1734,136 @@
             const enemyStriker = drones.find((d) => d.active && d.side !== drone.side && d.role === 'striker');
 
             if (drone.role === 'keeper') {
-                // Natural light hover drift & gentle sway while guarding the goal ring
+                // Natural multi-harmonic hover drift & light pendulum sway while guarding the goal ring
                 const p = drone.aiPhaseOffset;
-                const driftScale = isRookie ? 1.35 : 1.0;
-                const driftX = (Math.sin(timeSec * 1.65 + p) * 0.085 + Math.cos(timeSec * 2.9 + p * 0.7) * 0.030) * driftScale;
-                const driftY = (Math.cos(timeSec * 1.95 + p * 1.3) * 0.055 + Math.sin(timeSec * 3.3 + p) * 0.022) * driftScale;
-                const driftZ = (Math.sin(timeSec * 1.40 + p * 0.5) * 0.035) * driftScale;
+                const distToOwnGoal = enemyStriker ? (enemyStriker.position.z - ownGoalZ) * frontDirZ : 99;
+                const activeIntercept = isProOpponentGuard && enemyStriker && distToOwnGoal > 0.12 && distToOwnGoal < 1.55;
+                const driftScale = isRookie ? 1.35 : (activeIntercept ? 0.55 : 1.05);
+                const driftX = (Math.sin(timeSec * 1.55 + p) * 0.115 + Math.cos(timeSec * 2.65 + p * 0.7) * 0.038) * driftScale;
+                const driftY = (Math.cos(timeSec * 1.80 + p * 1.3) * 0.072 + Math.sin(timeSec * 3.05 + p) * 0.026) * driftScale;
+                const driftZ = (Math.sin(timeSec * 1.35 + p * 0.5) * 0.048 + Math.cos(timeSec * 2.35 + p) * 0.018) * driftScale;
 
-                const guardOffset = isRookie ? 0.34 : 0.25;
-                const guardZ = ownGoalZ + frontDirZ * guardOffset + driftZ;
-                const pairOffsetX = (defenderDrone && defenderDrone.active) ? (isRookie ? -0.14 : -0.10) : 0.0;
-                const trackX = enemyStriker
-                    ? pairOffsetX + enemyStriker.position.x * params.guardTrackScale + driftX
-                    : pairOffsetX + driftX;
-                const trackY = enemyStriker
-                    ? ARENA.goalY + (enemyStriker.position.y - ARENA.goalY) * params.guardTrackScale + driftY
-                    : ARENA.goalY + driftY;
+                if (isProOpponentGuard) {
+                    // Pro Opponent Keeper: Ultra-responsive, predictive goal-line protection with natural hover sway
+                    let targetX = driftX;
+                    let targetY = ARENA.goalY + driftY;
+                    let guardOffset = 0.24;
 
-                const frontStation = new THREE.Vector3(
-                    Math.max(-0.25, Math.min(0.25, trackX)),
-                    Math.max(ARENA.goalY - 0.21, Math.min(ARENA.goalY + 0.21, trackY)),
-                    guardZ
-                );
-                targetPos = computeSafeDefenderReturn(drone, ownGoalZ, frontDirZ, frontStation);
-                kpPos = params.kpPos * (isRookie ? 0.95 : 1.22);
-                kdVel = params.kdVel * (isRookie ? 0.95 : 1.25);
+                    if (enemyStriker) {
+                        const leadT = distToOwnGoal > 0 && distToOwnGoal < 2.2 ? 0.14 : 0.06;
+                        const predX = enemyStriker.position.x + enemyStriker.velocity.x * leadT;
+                        const predY = enemyStriker.position.y + enemyStriker.velocity.y * leadT;
+                        const approachingFast = distToOwnGoal > 0.12 && distToOwnGoal < 1.65;
+
+                        targetX = predX * 0.82 + driftX;
+                        targetY = ARENA.goalY + (predY - ARENA.goalY) * 0.82 + driftY;
+                        guardOffset = approachingFast ? 0.30 : 0.24;
+                    }
+
+                    const frontStation = new THREE.Vector3(
+                        Math.max(-0.26, Math.min(0.26, targetX)),
+                        Math.max(ARENA.goalY - 0.22, Math.min(ARENA.goalY + 0.22, targetY)),
+                        ownGoalZ + frontDirZ * guardOffset + driftZ
+                    );
+                    targetPos = computeSafeDefenderReturn(drone, ownGoalZ, frontDirZ, frontStation);
+                    kpPos = 7.4;
+                    kdVel = 4.6;
+                    maxSpd = 4.65;
+                } else {
+                    const guardOffset = isRookie ? 0.34 : 0.26;
+                    const guardZ = ownGoalZ + frontDirZ * guardOffset + driftZ;
+                    const pairOffsetX = (defenderDrone && defenderDrone.active) ? (isRookie ? -0.14 : -0.10) : 0.0;
+                    const trackX = enemyStriker
+                        ? pairOffsetX + enemyStriker.position.x * guardTrackBase + driftX
+                        : pairOffsetX + driftX;
+                    const trackY = enemyStriker
+                        ? ARENA.goalY + (enemyStriker.position.y - ARENA.goalY) * guardTrackBase + driftY
+                        : ARENA.goalY + driftY;
+
+                    const frontStation = new THREE.Vector3(
+                        Math.max(-0.28, Math.min(0.28, trackX)),
+                        Math.max(ARENA.goalY - 0.23, Math.min(ARENA.goalY + 0.23, trackY)),
+                        guardZ
+                    );
+                    targetPos = computeSafeDefenderReturn(drone, ownGoalZ, frontDirZ, frontStation);
+                    kpPos = guardKpBase * (isRookie ? 0.95 : 1.22);
+                    kdVel = guardKdBase * (isRookie ? 0.95 : 1.25);
+                    maxSpd = guardMaxSpdBase;
+                }
             } else if (drone.role === 'defender') {
-                // Coordinated goal-front partner with natural light hover drift & swing
+                // Coordinated goal-front partner with organic hover drift & light cyclic swing
                 const p = drone.aiPhaseOffset;
-                const driftScale = isRookie ? 1.40 : 1.0;
-                const driftX = (Math.cos(timeSec * 1.55 + p) * 0.095 + Math.sin(timeSec * 2.7 + p * 1.1) * 0.035) * driftScale;
-                const driftY = (Math.sin(timeSec * 1.85 + p * 0.8) * 0.065 + Math.cos(timeSec * 3.1 + p) * 0.025) * driftScale;
-                const driftZ = (Math.cos(timeSec * 1.35 + p * 0.9) * 0.045) * driftScale;
+                const distToOwnGoal = enemyStriker ? (enemyStriker.position.z - ownGoalZ) * frontDirZ : 99;
+                const activeIntercept = isProOpponentGuard && enemyStriker && distToOwnGoal > 0.15 && distToOwnGoal < 1.95;
+                const driftScale = isRookie ? 1.40 : (activeIntercept ? 0.60 : 1.12);
+                const driftX = (Math.cos(timeSec * 1.45 + p) * 0.130 + Math.sin(timeSec * 2.55 + p * 1.1) * 0.042) * driftScale;
+                const driftY = (Math.sin(timeSec * 1.75 + p * 0.8) * 0.080 + Math.cos(timeSec * 2.95 + p) * 0.028) * driftScale;
+                const driftZ = (Math.cos(timeSec * 1.30 + p * 0.9) * 0.060 + Math.sin(timeSec * 2.25 + p) * 0.020) * driftScale;
 
                 const keeperX = keeperDrone ? keeperDrone.position.x : 0.0;
                 const keeperY = keeperDrone ? keeperDrone.position.y : ARENA.goalY;
                 const keeperZ = keeperDrone ? keeperDrone.position.z : (ownGoalZ + frontDirZ * 0.25);
 
-                const blockSide = enemyStriker
-                    ? (enemyStriker.position.x >= keeperX ? 1 : -1)
-                    : -1;
-                const sideSpacing = isRookie ? 0.30 : 0.22;
-                const desiredX = keeperX + blockSide * sideSpacing + driftX;
-                const desiredY = (enemyStriker
-                    ? ARENA.goalY + (enemyStriker.position.y - ARENA.goalY) * (params.guardTrackScale * 1.25)
-                    : keeperY) + driftY;
-                const desiredZ = Math.max(
-                    (ownGoalZ + frontDirZ * (isRookie ? 0.44 : 0.32)) * frontDirZ,
-                    (keeperZ + frontDirZ * 0.16) * frontDirZ
-                ) * frontDirZ + driftZ;
+                if (isProOpponentGuard) {
+                    // Pro Opponent Defender: High-responsiveness corridor interceptor with natural hover drift
+                    let desiredX = keeperX - 0.20 + driftX;
+                    let desiredY = keeperY + driftY;
+                    let desiredZ = ownGoalZ + frontDirZ * 0.42 + driftZ;
 
-                const frontStation = new THREE.Vector3(
-                    Math.max(-0.38, Math.min(0.38, desiredX)),
-                    Math.max(ARENA.goalY - 0.25, Math.min(ARENA.goalY + 0.25, desiredY)),
-                    desiredZ
-                );
-                targetPos = computeSafeDefenderReturn(drone, ownGoalZ, frontDirZ, frontStation);
-                kpPos = params.kpPos * (isRookie ? 0.95 : 1.22);
-                kdVel = params.kdVel * (isRookie ? 0.95 : 1.25);
+                    if (enemyStriker) {
+                        const leadT = distToOwnGoal > 0 && distToOwnGoal < 2.5 ? 0.16 : 0.08;
+                        const predX = enemyStriker.position.x + enemyStriker.velocity.x * leadT;
+                        const predY = enemyStriker.position.y + enemyStriker.velocity.y * leadT;
+
+                        if (distToOwnGoal > 0.15 && distToOwnGoal < 2.2) {
+                            desiredX = predX * 0.92 + driftX;
+                            desiredY = ARENA.goalY + (predY - ARENA.goalY) * 0.88 + driftY;
+                            const interceptDepth = Math.max(0.36, Math.min(0.88, distToOwnGoal * 0.52));
+                            desiredZ = ownGoalZ + frontDirZ * interceptDepth + driftZ;
+                        } else {
+                            const blockSide = predX >= keeperX ? 1 : -1;
+                            desiredX = keeperX + blockSide * 0.21 + driftX;
+                            desiredY = ARENA.goalY + (predY - ARENA.goalY) * 0.55 + driftY;
+                            desiredZ = ownGoalZ + frontDirZ * 0.40 + driftZ;
+                        }
+                    }
+
+                    const frontStation = new THREE.Vector3(
+                        Math.max(-0.48, Math.min(0.48, desiredX)),
+                        Math.max(ARENA.goalY - 0.30, Math.min(ARENA.goalY + 0.30, desiredY)),
+                        desiredZ
+                    );
+                    targetPos = computeSafeDefenderReturn(drone, ownGoalZ, frontDirZ, frontStation);
+                    kpPos = 7.0;
+                    kdVel = 4.4;
+                    maxSpd = 4.65;
+                } else {
+                    const blockSide = enemyStriker
+                        ? (enemyStriker.position.x >= keeperX ? 1 : -1)
+                        : -1;
+                    const sideSpacing = isRookie ? 0.30 : 0.22;
+                    const desiredX = keeperX + blockSide * sideSpacing + driftX;
+                    const desiredY = (enemyStriker
+                        ? ARENA.goalY + (enemyStriker.position.y - ARENA.goalY) * (guardTrackBase * 1.25)
+                        : keeperY) + driftY;
+                    const desiredZ = Math.max(
+                        (ownGoalZ + frontDirZ * (isRookie ? 0.44 : 0.34)) * frontDirZ,
+                        (keeperZ + frontDirZ * 0.16) * frontDirZ
+                    ) * frontDirZ + driftZ;
+
+                    const frontStation = new THREE.Vector3(
+                        Math.max(-0.42, Math.min(0.42, desiredX)),
+                        Math.max(ARENA.goalY - 0.27, Math.min(ARENA.goalY + 0.27, desiredY)),
+                        desiredZ
+                    );
+                    targetPos = computeSafeDefenderReturn(drone, ownGoalZ, frontDirZ, frontStation);
+                    kpPos = guardKpBase * (isRookie ? 0.95 : 1.22);
+                    kdVel = guardKdBase * (isRookie ? 0.95 : 1.25);
+                    maxSpd = guardMaxSpdBase;
+                }
             } else {
                 targetPos = computeAIStrikerWaypoint(drone, enemyGoalZ, attackDirZ, dt, timeSec, params);
                 if (isPro) {
-                    // Pro Striker: High-speed direct goal charging and fast downward/side bypass back behind center
                     kpPos = params.kpPos * 1.5;
                     kdVel = params.kdVel * 1.45;
                     maxSpd = params.maxSpeed * 1.18;
@@ -1849,9 +1927,12 @@
             const fwdAcc = axWorld * basis.fx + azWorld * basis.fz;
             const rightAcc = axWorld * basis.rx + azWorld * basis.rz;
 
-            const pitchCmd = Math.max(-0.95, Math.min(0.95, fwdAcc / 10.5));
-            const rollCmd = Math.max(-0.95, Math.min(0.95, rightAcc / 10.5));
-            const thrCmd = Math.max(0.15, Math.min(0.85, 0.5 + ayWorld / 13.6));
+            const cmdLimit = isProOpponentGuard ? 1.0 : 0.95;
+            const thrMin = isProOpponentGuard ? 0.08 : 0.15;
+            const thrMax = isProOpponentGuard ? 0.92 : 0.85;
+            const pitchCmd = Math.max(-cmdLimit, Math.min(cmdLimit, fwdAcc / 10.5));
+            const rollCmd = Math.max(-cmdLimit, Math.min(cmdLimit, rightAcc / 10.5));
+            const thrCmd = Math.max(thrMin, Math.min(thrMax, 0.5 + ayWorld / 13.6));
 
             let desiredYaw = drone.yaw;
             let yawKp = 1.45;
@@ -1869,13 +1950,22 @@
                 }
             } else if (drone.role === 'defender' || drone.role === 'keeper') {
                 const baseYaw = isNear ? 0 : Math.PI;
-                desiredYaw = baseYaw + Math.sin(timeSec * 1.4 + drone.aiPhaseOffset) * 0.08;
-                yawKp = 2.6;
+                const yawSway = Math.sin(timeSec * 1.50 + drone.aiPhaseOffset) * 0.085 + Math.cos(timeSec * 2.45 + drone.aiPhaseOffset) * 0.032;
+                if (isProOpponentGuard && enemyStriker) {
+                    const trackYaw = Math.atan2(enemyStriker.position.x - drone.position.x, enemyStriker.position.z - drone.position.z);
+                    desiredYaw = trackYaw + yawSway * 0.55;
+                    yawKp = 4.2;
+                } else {
+                    desiredYaw = baseYaw + yawSway;
+                    yawKp = 2.6;
+                }
             } else if (Math.hypot(desVx, desVz) > 0.22) {
                 desiredYaw = Math.atan2(desVx, desVz);
             }
 
-            yawKp *= params.yawMult;
+            yawKp *= (drone.role === 'defender' || drone.role === 'keeper')
+                ? (isProOpponentGuard ? 1.65 : guardYawBase)
+                : params.yawMult;
 
             let yawErr = desiredYaw - drone.yaw;
             while (yawErr > Math.PI) yawErr -= Math.PI * 2;
@@ -1953,8 +2043,14 @@
 
                 if (simConfig.flightMode === 'angle') {
                     const maxTilt = THREE.MathUtils.degToRad(42);
-                    const targetPitch = pitchStick * maxTilt;
-                    const targetRoll = rollStick * maxTilt;
+                    let targetPitch = pitchStick * maxTilt;
+                    let targetRoll = rollStick * maxTilt;
+                    // Add subtle cyclic pendulum swing to hovering AI Keepers & Defenders for realistic drone motion
+                    if (!drone.isPlayer && (drone.role === 'keeper' || drone.role === 'defender')) {
+                        const p = drone.aiPhaseOffset;
+                        targetRoll += Math.sin(timeSec * 1.65 + p) * 0.048 + Math.cos(timeSec * 2.8 + p) * 0.018;
+                        targetPitch += Math.cos(timeSec * 1.45 + p * 0.8) * 0.038 + Math.sin(timeSec * 2.5 + p) * 0.015;
+                    }
                     drone.pitchAngle += (targetPitch - drone.pitchAngle) * Math.min(1, dt * 11.0);
                     drone.rollAngle += (targetRoll - drone.rollAngle) * Math.min(1, dt * 11.0);
                 } else {
@@ -2067,7 +2163,7 @@
                     }
                 }
 
-                // Circular Torus Goal Rim Deflection & Pass-Through / Penalty Validation
+                // Circular Torus Goal Rim Deflection & Strict Middle-Only Pass-Through / Penalty Validation
                 [
                     { z: ARENA.goalZNear, goalSide: 'near', frontSign: -1 },
                     { z: ARENA.goalZFar, goalSide: 'far', frontSign: 1 }
@@ -2076,6 +2172,7 @@
                     const radialXY = Math.hypot(drone.position.x, drone.position.y - ARENA.goalY);
                     const torusMajorR = (ARENA.goalInnerR + ARENA.goalOuterR) * 0.5;
 
+                    // 1. Physical Torus Rim Bounce
                     if (Math.abs(dz) < ARENA.goalTubeR + r && radialXY > 0.001) {
                         const ringCenterX = (drone.position.x / radialXY) * torusMajorR;
                         const ringCenterY = ARENA.goalY + ((drone.position.y - ARENA.goalY) / radialXY) * torusMajorR;
@@ -2099,24 +2196,34 @@
                         }
                     }
 
+                    // Midfield re-arm check for Strikers
                     if (drone.role === 'striker' && !drone.strikerArmed) {
                         if ((drone.side === 'near' && drone.position.z <= 0) || (drone.side === 'far' && drone.position.z >= 0)) {
                             drone.strikerArmed = true;
                         }
                     }
 
+                    // 2. Strict Middle-Only Goal / Penalty Detection (eliminates outer-ring false triggers)
+                    const postRadialXY = Math.hypot(drone.position.x, drone.position.y - ARENA.goalY);
+                    const prevSignedDepth = (drone.prevZ - g.z) * g.frontSign;
                     const signedDepth = (drone.position.z - g.z) * g.frontSign;
-                    const gateHalfDepth = ARENA.goalTubeR + r;
-                    const insideInnerAperture = radialXY < (ARENA.goalInnerR - 0.01) && Math.abs(signedDepth) <= gateHalfDepth;
                     const prevState = drone.goalGateState[g.goalSide];
                     const isOwnGoalDefenderOrKeeper = (drone.role === 'defender' || drone.role === 'keeper') && drone.side === g.goalSide;
+                    const insideStrictCore = postRadialXY < ARENA.goalDetectR;
+                    const insideExitCorridor = postRadialXY <= ARENA.goalExitR;
 
                     if (prevState === 'outside') {
-                        if (insideInnerAperture) {
-                            if (signedDepth < -0.015) {
+                        if (insideStrictCore) {
+                            if (signedDepth > -ARENA.goalClearDepth && signedDepth < -0.015 && prevSignedDepth <= signedDepth + 0.005) {
+                                // Clean front-side entry into the strict center core
                                 drone.goalGateState[g.goalSide] = 'inside_front';
                                 drone.goalGateEnteredPlane[g.goalSide] = false;
-                            } else if (signedDepth > 0.015) {
+                            } else if (prevSignedDepth <= 0 && signedDepth > 0 && signedDepth < ARENA.goalClearDepth + 0.08) {
+                                // Fast single-frame front-to-back crossing through strict center core
+                                drone.goalGateState[g.goalSide] = 'inside_front';
+                                drone.goalGateEnteredPlane[g.goalSide] = true;
+                            } else if ((signedDepth > 0.015 && signedDepth < ARENA.goalClearDepth && prevSignedDepth >= signedDepth - 0.005) || (prevSignedDepth >= 0 && signedDepth < 0 && signedDepth > -ARENA.goalClearDepth - 0.08)) {
+                                // Clean rear-side entry strictly through the center core
                                 drone.goalGateState[g.goalSide] = 'inside_rear';
                                 drone.goalGateEnteredPlane[g.goalSide] = true;
                                 if (!simConfig.activeDemo && isOwnGoalDefenderOrKeeper) {
@@ -2126,11 +2233,11 @@
                             }
                         }
                     } else if (prevState === 'inside_front') {
-                        if (signedDepth >= 0 && radialXY < ARENA.goalInnerR) {
+                        if (signedDepth >= 0.02 && insideStrictCore) {
                             drone.goalGateEnteredPlane[g.goalSide] = true;
                         }
 
-                        if (signedDepth > gateHalfDepth && radialXY <= ARENA.goalInnerR + 0.03) {
+                        if (signedDepth >= ARENA.goalClearDepth && insideExitCorridor && drone.goalGateEnteredPlane[g.goalSide]) {
                             drone.goalGateState[g.goalSide] = 'outside';
                             drone.goalGateEnteredPlane[g.goalSide] = false;
                             if (!simConfig.activeDemo && drone.role === 'striker' && drone.side !== g.goalSide) {
@@ -2140,8 +2247,8 @@
                                     handlePenalty(drone.team, 'Striker not re-armed at midfield!');
                                 }
                             }
-                        } else if (signedDepth < -gateHalfDepth || radialXY > ARENA.goalOuterR) {
-                            const didPartialPass = drone.goalGateEnteredPlane[g.goalSide];
+                        } else if (signedDepth < -ARENA.goalClearDepth || !insideExitCorridor) {
+                            const didPartialPass = drone.goalGateEnteredPlane[g.goalSide] && signedDepth < -ARENA.goalClearDepth;
                             drone.goalGateState[g.goalSide] = 'outside';
                             drone.goalGateEnteredPlane[g.goalSide] = false;
                             if (didPartialPass && !simConfig.activeDemo && drone.role === 'striker' && drone.side !== g.goalSide) {
@@ -2149,10 +2256,11 @@
                             }
                         }
                     } else if (prevState === 'inside_rear') {
-                        if (signedDepth < -gateHalfDepth || signedDepth > gateHalfDepth || radialXY > ARENA.goalOuterR) {
+                        if (signedDepth <= -ARENA.goalClearDepth || signedDepth > ARENA.goalClearDepth || !insideExitCorridor) {
+                            const completedReversePass = signedDepth <= -ARENA.goalClearDepth && insideExitCorridor;
                             drone.goalGateState[g.goalSide] = 'outside';
                             drone.goalGateEnteredPlane[g.goalSide] = false;
-                            if (!simConfig.activeDemo && drone.role === 'striker') {
+                            if (completedReversePass && !simConfig.activeDemo && drone.role === 'striker') {
                                 handlePenalty(drone.team, 'Opposite-direction goal entry!');
                             }
                         }
@@ -2203,7 +2311,8 @@
                             triggerAICollisionRecovery(b);
                         }
 
-                        // Allow AI Striker to push through opposing defenders/keepers while charging for the goal
+                        // Allow AI Striker to push through opposing defenders/keepers while charging for the goal,
+                        // and let Pro opponent-side Keeper/Defender firmly brace & repel approaching Strikers
                         [
                             { attacker: a, blocker: b },
                             { attacker: b, blocker: a }
@@ -2214,6 +2323,12 @@
                                 blocker.velocity.z += atkDir * pushStrength;
                                 blocker.velocity.x += (blocker.position.x >= 0 ? 1 : -1) * (pushStrength * 0.35);
                                 attacker.velocity.z += atkDir * (pushStrength * 0.55);
+                            }
+
+                            if (simConfig.aiSkill === 'pro' && !blocker.isPlayer && blocker.side === 'far' && (blocker.role === 'keeper' || blocker.role === 'defender') && attacker.side === 'near' && attacker.role === 'striker') {
+                                attacker.velocity.z -= 1.35;
+                                attacker.velocity.x += (attacker.position.x >= blocker.position.x ? 1 : -1) * 0.45;
+                                blocker.velocity.z *= 0.45;
                             }
                         });
                     }
@@ -2260,7 +2375,6 @@
                 scorerDrone.aiStateTimer = 0;
                 scorerDrone.aiStuckTimer = 0;
                 scorerDrone.aiSweepSide = scorerDrone.position.x >= 0 ? 1 : -1;
-                // Alternate between dropping immediately below the goal ('down') or bypassing beside it ('side')
                 scorerDrone.aiReturnBypassMode = Math.random() < 0.65 ? 'down' : 'side';
             }
             if (scorerDrone.team === 'red') {
@@ -2531,7 +2645,7 @@
         }
 
         // =========================================================================
-        // 7. MODE 2 GIMBALS, AUTO-CENTERING KEYBOARD, GAMEPAD & VIEWPORT GESTURES
+        // 7. MODE 2 GIMBALS, AUTO-CENTERING KEYBOARD, GAMEPAD, RC RADIO & GESTURES
         // =========================================================================
         const stickLeftEl = document.getElementById('stick-left');
         const stickRightEl = document.getElementById('stick-right');
@@ -2634,17 +2748,24 @@
         bindGimbal(gimbalRightEl, 'right');
 
         const keysPressed = new Set();
+        const STICK_KEY_CODES = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 
         window.addEventListener('keydown', (e) => {
             const code = e.code;
             const rulesOpen = !document.getElementById('rules-drawer').classList.contains('hidden');
-            if (['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Enter'].includes(code)) {
+            const isStickKey = STICK_KEY_CODES.includes(code);
+            if (isStickKey || code === 'Space' || code === 'Enter') {
                 if (!rulesOpen) e.preventDefault();
             }
             initAudio();
-            if (!rulesOpen && !simConfig.matchStarted && !simConfig.matchEnded && (code === 'Space' || code === 'Enter')) {
-                startMatch();
-                return;
+            if (!rulesOpen && !simConfig.matchStarted && !simConfig.matchEnded) {
+                if (code === 'Space' || code === 'Enter') {
+                    startMatch();
+                    return;
+                }
+                if (isStickKey) {
+                    startMatch();
+                }
             }
             if (!rulesOpen && code === 'KeyR') {
                 stopActiveDemo();
@@ -2653,7 +2774,7 @@
                 resetMatchPositions(true);
                 return;
             }
-            if (simConfig.activeDemo && ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(code)) {
+            if (simConfig.activeDemo && isStickKey) {
                 stopActiveDemo();
             }
             keysPressed.add(code);
@@ -2681,35 +2802,100 @@
             if (document.hidden) clearAllKeysAndCenter();
         });
 
-        function pollKeyboardAndGamepad(dt) {
-            if (simConfig.activeDemo || simConfig.matchEnded) return;
+        function isRadioController(gp) {
+            const id = (gp.id || '').toLowerCase();
+            const radioKeywords = [
+                'radiomaster', 't8l', 'tx12', 'tx16', 'boxer', 'zorro', 'pocket',
+                'edgetx', 'opentx', 'frsky', 'taranis', 'jumper', 'betafpv',
+                'literadio', 'flysky', 'spektrum', 'tbs', 'tango', 'mambo',
+                'iflight', 'commando', '4f54', '1209', '0483'
+            ];
+            if (radioKeywords.some((k) => id.includes(k))) return true;
+            const xboxKeywords = ['xbox', 'xinput', 'microsoft', '045e', 'dualshock', 'dualsense', 'playstation', '054c', 'nintendo', '057e'];
+            if (xboxKeywords.some((k) => id.includes(k))) return false;
+            return gp.mapping !== 'standard';
+        }
 
+        function pollKeyboardAndGamepad(dt) {
+            if (simConfig.matchEnded) return;
+
+            const rulesOpen = !document.getElementById('rules-drawer').classList.contains('hidden');
             let gpConnected = false;
+            let gpIsRadio = false;
             let gpThr = null, gpYaw = null, gpPitch = null, gpRoll = null;
+
             if (navigator.getGamepads) {
                 const pads = navigator.getGamepads();
                 for (let i = 0; i < pads.length; i++) {
                     const gp = pads[i];
                     if (gp && gp.connected) {
                         gpConnected = true;
-                        const dz = (v) => (Math.abs(v) < 0.12 ? 0 : v);
-                        const lx = dz(gp.axes[0] || 0);
-                        const ly = dz(gp.axes[1] || 0);
-                        const rx = dz(gp.axes[2] || 0);
-                        const ry = dz(gp.axes[3] || 0);
-                        if (lx !== 0 || ly !== 0 || rx !== 0 || ry !== 0) {
-                            gpYaw = lx;
-                            gpThr = Math.max(0, Math.min(1, 0.5 - ly * 0.5));
-                            gpRoll = rx;
-                            gpPitch = -ry;
+                        gpIsRadio = isRadioController(gp);
+                        const a0 = gp.axes[0] || 0;
+                        const a1 = gp.axes[1] || 0;
+                        const a2 = gp.axes[2] || 0;
+                        const a3 = gp.axes[3] || 0;
+
+                        // Auto-start match immediately on any stick movement from standby (Xbox or RC Radio)
+                        if (!simConfig.matchStarted && !rulesOpen && !simConfig.activeDemo) {
+                            if (!gpStandbyAxes) {
+                                gpStandbyAxes = [a0, a1, a2, a3];
+                            } else {
+                                const moved =
+                                    Math.abs(a0 - gpStandbyAxes[0]) > 0.14 ||
+                                    Math.abs(a1 - gpStandbyAxes[1]) > 0.14 ||
+                                    Math.abs(a2 - gpStandbyAxes[2]) > 0.14 ||
+                                    Math.abs(a3 - gpStandbyAxes[3]) > 0.14;
+                                if (moved) {
+                                    startMatch();
+                                }
+                            }
+                        }
+
+                        if (gpIsRadio) {
+                            // RC Radio Controller (e.g. RadioMaster T8L / EdgeTX / OpenTX):
+                            // axes[0] = Right Stick Roll, axes[1] = Right Stick Pitch,
+                            // axes[2] = Left Stick Yaw,  axes[3] = Left Stick Throttle
+                            const dzRC = (v) => (Math.abs(v) < 0.06 ? 0 : v);
+                            const rRoll = dzRC(a0);
+                            const rPitch = dzRC(a1);
+                            const rYaw = dzRC(a2);
+                            const rThr = dzRC(a3);
+                            if (simConfig.activeDemo && (Math.abs(rRoll) > 0.25 || Math.abs(rPitch) > 0.25 || Math.abs(rYaw) > 0.25)) {
+                                stopActiveDemo();
+                            }
+                            if (rRoll !== 0 || rPitch !== 0 || rYaw !== 0 || rThr !== 0) {
+                                gpRoll = Math.max(-1, Math.min(1, rRoll));
+                                gpPitch = Math.max(-1, Math.min(1, rPitch));
+                                gpYaw = Math.max(-1, Math.min(1, rYaw));
+                                gpThr = Math.max(0, Math.min(1, 0.5 + rThr * 0.5));
+                            }
+                        } else {
+                            // Standard Xbox / Gamepad mapping (kept unchanged)
+                            const dz = (v) => (Math.abs(v) < 0.12 ? 0 : v);
+                            const lx = dz(a0);
+                            const ly = dz(a1);
+                            const rx = dz(a2);
+                            const ry = dz(a3);
+                            if (simConfig.activeDemo && (Math.abs(lx) > 0.25 || Math.abs(ly) > 0.25 || Math.abs(rx) > 0.25 || Math.abs(ry) > 0.25)) {
+                                stopActiveDemo();
+                            }
+                            if (lx !== 0 || ly !== 0 || rx !== 0 || ry !== 0) {
+                                gpYaw = lx;
+                                gpThr = Math.max(0, Math.min(1, 0.5 - ly * 0.5));
+                                gpRoll = rx;
+                                gpPitch = -ry;
+                            }
                         }
                         break;
                     }
                 }
             }
-            document.getElementById('lcd-gp').textContent = gpConnected ? 'GAMEPAD RDY' : 'TOUCH / KB';
+            document.getElementById('lcd-gp').textContent = gpConnected
+                ? (gpIsRadio ? 'RADIO RC RDY' : 'GAMEPAD RDY')
+                : 'TOUCH / KB';
 
-            if (!simConfig.matchStarted) return;
+            if (simConfig.activeDemo || !simConfig.matchStarted) return;
 
             const thrUp = keysPressed.has('KeyW');
             const thrDn = keysPressed.has('KeyS');
@@ -2933,12 +3119,6 @@
                 osdOverlay.classList.add('hidden');
                 topBtn.textContent = 'RADIO: ON';
                 quickBtn.textContent = 'HIDE RADIO';
-                if (document.fullscreenElement || document.webkitFullscreenElement) {
-                    try {
-                        const exitFn = document.exitFullscreen || document.webkitExitFullscreen;
-                        if (exitFn) exitFn.call(document).catch(() => {});
-                    } catch (e) {}
-                }
             } else {
                 deck.classList.add('hidden');
                 viewportEl.classList.remove('h-[64%]');
@@ -2946,12 +3126,6 @@
                 osdOverlay.classList.remove('hidden');
                 topBtn.textContent = 'RADIO: OFF';
                 quickBtn.textContent = 'SHOW RADIO';
-                try {
-                    const reqFn = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
-                    if (reqFn && !document.fullscreenElement && !document.webkitFullscreenElement) {
-                        reqFn.call(document.documentElement).catch(() => {});
-                    }
-                } catch (e) {}
             }
 
             handleResize();
@@ -3198,7 +3372,7 @@
             } else if (!simConfig.matchStarted) {
                 badge.textContent = 'GROUNDED';
                 badge.className = 'px-1.5 py-0.2 rounded bg-amber-500/20 border border-amber-400/50 text-amber-300 font-mono-tech font-bold';
-                hint.textContent = 'Press START (or Space/Enter) to launch';
+                hint.textContent = 'Move any stick or press START to launch';
             } else if (playerDrone.role !== 'striker') {
                 badge.textContent = `${playerDrone.role.toUpperCase()} ACTIVE`;
                 badge.className = 'px-1.5 py-0.2 rounded bg-sky-500/20 border border-sky-400/50 text-sky-300 font-mono-tech font-bold';
