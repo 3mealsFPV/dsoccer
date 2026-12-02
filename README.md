@@ -5,7 +5,7 @@ An interactive 3D **Class 20 Drone Soccer** web simulator built through **vibe-c
 ## Live Demo
 
 Play directly in your browser via GitHub Pages:
-`https://<your-username>.github.io/dsoccer/`
+`https://3mealsFPV.github.io/dsoccer/`
 
 ## About This Project
 
