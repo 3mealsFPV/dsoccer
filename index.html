@@ -34,11 +34,6 @@
             touch-action: pan-y !important;
             -webkit-overflow-scrolling: touch !important;
         }
-        :fullscreen .scrollable-menu,
-        :-webkit-full-screen .scrollable-menu {
-            touch-action: pan-y !important;
-            -webkit-overflow-scrolling: touch !important;
-        }
         .scrollable-menu::-webkit-scrollbar {
             width: 5px;
         }
@@ -59,6 +54,86 @@
             box-shadow: 0 4px 10px rgba(0, 0, 0, 0.75), inset 0 1px 2px rgba(255, 255, 255, 0.9);
             transition: transform 0.03s linear;
         }
+        .hud-safe-top {
+            top: max(0.35rem, env(safe-area-inset-top));
+            left: max(0.5rem, env(safe-area-inset-left));
+            right: max(0.5rem, env(safe-area-inset-right));
+        }
+        .hud-safe-bottom {
+            bottom: max(0.35rem, env(safe-area-inset-bottom));
+            left: max(0.5rem, env(safe-area-inset-left));
+            right: max(0.5rem, env(safe-area-inset-right));
+        }
+        /* Compact Mobile Landscape Full-Screen HUD Adaptation */
+        @media (max-height: 520px) and (orientation: landscape) {
+            #top-hud-bar {
+                gap: 0.25rem !important;
+            }
+            #top-hud-left {
+                flex-direction: row !important;
+                align-items: center !important;
+                flex-wrap: nowrap !important;
+                gap: 0.35rem !important;
+                min-width: 0 !important;
+            }
+            #title-pill {
+                padding: 0.18rem 0.45rem !important;
+                gap: 0.3rem !important;
+            }
+            #title-pill-text {
+                font-size: 9px !important;
+            }
+            #btn-start-match {
+                padding: 0.12rem 0.45rem !important;
+                font-size: 9px !important;
+            }
+            #striker-status-bar {
+                padding: 0.18rem 0.4rem !important;
+                font-size: 9px !important;
+                max-width: 220px;
+            }
+            #scoreboard-pill {
+                padding: 0.18rem 0.5rem !important;
+                gap: 0.5rem !important;
+            }
+            #score-red, #score-blue {
+                font-size: 0.85rem !important;
+            }
+            #pen-red, #pen-blue {
+                font-size: 8px !important;
+            }
+            #match-clock {
+                font-size: 10px !important;
+            }
+            .hud-ctrl-btn {
+                padding: 0.16rem 0.38rem !important;
+                font-size: 9px !important;
+                line-height: 1.15 !important;
+            }
+            #goal-banner {
+                top: 3.4rem !important;
+            }
+            #osd-stick-overlay {
+                bottom: 2.35rem !important;
+                gap: 1.5rem !important;
+            }
+            #osd-stick-overlay .osd-ring {
+                width: 4.75rem !important;
+                height: 4.75rem !important;
+            }
+            #bottom-hud-bar {
+                gap: 0.25rem !important;
+            }
+            #bottom-tel-pill {
+                padding: 0.16rem 0.45rem !important;
+                font-size: 9px !important;
+                gap: 0.4rem !important;
+            }
+            #bottom-mode-bar button {
+                padding: 0.16rem 0.4rem !important;
+                font-size: 9px !important;
+            }
+        }
     </style>
 </head>
 <body class="flex flex-col h-[100dvh] w-screen overflow-hidden select-none text-slate-100">
@@ -77,24 +152,24 @@
         </div>
 
         <!-- TOP OSD HUD BAR -->
-        <div class="absolute top-2 left-2 right-2 z-20 flex flex-wrap items-start justify-between gap-1.5 pointer-events-none">
-            <!-- Left Title, START Button & Striker / Match Status -->
-            <div class="flex flex-col gap-1 pointer-events-auto max-w-[60%] sm:max-w-none">
-                <div class="flex items-center gap-1.5 bg-slate-950/85 backdrop-blur-md border border-slate-800/90 px-2.5 py-1 rounded-lg shadow-lg">
-                    <span id="title-team-dot" class="w-2 h-2 rounded-full bg-rose-500 shrink-0"></span>
-                    <span class="font-mono-tech font-extrabold text-[10px] sm:text-xs tracking-wider text-slate-100 truncate">CLASS 20 // DRONE SOCCER</span>
-                    <button id="btn-start-match" class="ml-1 px-2.5 py-0.5 rounded bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-mono-tech font-extrabold text-[10px] sm:text-xs tracking-wider shadow-[0_0_12px_rgba(16,185,129,0.55)] transition cursor-pointer">▶ START</button>
+        <div id="top-hud-bar" class="hud-safe-top absolute z-20 flex flex-col gap-1 pointer-events-none">
+            <!-- Top Row: Title + Status (Left) & Scoreboard (Pinned Top-Right) -->
+            <div class="flex items-start justify-between gap-1.5 w-full">
+                <!-- Left Title, START/STOP Button & Striker / Match Status -->
+                <div id="top-hud-left" class="flex flex-col gap-1 pointer-events-auto min-w-0 max-w-[65%] sm:max-w-[70%]">
+                    <div id="title-pill" class="flex items-center gap-1.5 bg-slate-950/85 backdrop-blur-md border border-slate-800/90 px-2.5 py-1 rounded-lg shadow-lg shrink-0">
+                        <span id="title-team-dot" class="w-2 h-2 rounded-full bg-rose-500 shrink-0"></span>
+                        <span id="title-pill-text" class="font-mono-tech font-extrabold text-[10px] sm:text-xs tracking-wider text-slate-100 whitespace-nowrap">CLASS 20 // DRONE SOCCER</span>
+                        <button id="btn-start-match" class="ml-1 px-2.5 py-0.5 rounded bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-mono-tech font-extrabold text-[10px] sm:text-xs tracking-wider shadow-[0_0_12px_rgba(16,185,129,0.55)] transition cursor-pointer shrink-0">▶ START</button>
+                    </div>
+                    <div id="striker-status-bar" class="flex items-center gap-1.5 bg-slate-950/75 backdrop-blur-md border border-slate-800/80 px-2 py-0.5 rounded-lg text-[9px] sm:text-[10px] min-w-0">
+                        <span id="striker-badge" class="px-1.5 py-0.2 rounded bg-amber-500/20 border border-amber-400/50 text-amber-300 font-mono-tech font-bold shrink-0">GROUNDED</span>
+                        <span id="striker-hint" class="text-slate-300 truncate">Move any stick or press START to launch</span>
+                    </div>
                 </div>
-                <div id="striker-status-bar" class="flex items-center gap-1.5 bg-slate-950/75 backdrop-blur-md border border-slate-800/80 px-2 py-0.5 rounded-lg text-[9px] sm:text-[10px]">
-                    <span id="striker-badge" class="px-1.5 py-0.2 rounded bg-amber-500/20 border border-amber-400/50 text-amber-300 font-mono-tech font-bold">GROUNDED</span>
-                    <span id="striker-hint" class="text-slate-300 truncate">Move any stick or press START to launch</span>
-                </div>
-            </div>
 
-            <!-- Right Scoreboard & Camera/Flight Controls -->
-            <div class="flex flex-col items-end gap-1 pointer-events-auto">
-                <!-- Scoreboard Pill -->
-                <div class="flex items-center gap-2.5 bg-slate-950/85 backdrop-blur-md border border-slate-800 px-2.5 py-1 rounded-lg shadow-lg font-mono-tech">
+                <!-- Scoreboard Pill (Always Pinned Top-Right) -->
+                <div id="scoreboard-pill" class="pointer-events-auto shrink-0 flex items-center gap-2.5 bg-slate-950/85 backdrop-blur-md border border-slate-800 px-2.5 py-1 rounded-lg shadow-lg font-mono-tech">
                     <div class="flex flex-col items-end leading-none">
                         <div class="flex items-center gap-1 text-rose-400 font-extrabold text-sm sm:text-base">
                             <span class="w-2 h-2 rounded-full bg-rose-500"></span>
@@ -114,50 +189,52 @@
                         <span id="pen-blue" class="text-[9px] text-slate-400 mt-0.5">PEN: 0</span>
                     </div>
                 </div>
+            </div>
 
-                <!-- Camera & Utility Buttons Row -->
-                <div class="flex flex-wrap items-center justify-end gap-1">
-                    <button id="btn-cam-los" class="px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-slate-700 bg-slate-900/80 text-slate-300 hover:border-cyan-400 transition shadow">LOS FIXED</button>
-                    <button id="btn-cam-chase" class="px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-cyan-400/60 bg-cyan-500/25 text-cyan-200 transition shadow">CHASE</button>
-                    <button id="btn-cam-fpv" class="px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-slate-700 bg-slate-900/80 text-slate-300 hover:border-cyan-400 transition shadow">FPV CAM</button>
-                    <button id="btn-flight-mode" class="px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-amber-500/50 bg-amber-500/20 text-amber-200 hover:bg-amber-500/30 transition shadow">ANGLE</button>
-                    <button id="btn-radio-toggle" class="px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-cyan-500/50 bg-cyan-500/20 text-cyan-300 hover:bg-cyan-500/35 transition shadow">RADIO: ON</button>
-                    <button id="btn-slowmo" class="px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-slate-700 bg-slate-900/80 text-slate-300 hover:border-purple-400 transition shadow">1.0x</button>
-                    <button id="btn-audio" class="px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-slate-700 bg-slate-900/80 text-slate-300 hover:border-emerald-400 transition shadow">SFX: ON</button>
+            <!-- Second Row: Camera & Utility Controls Strip (Right-Aligned, Compact Single Row on Landscape) -->
+            <div class="flex flex-wrap items-center justify-end gap-1 w-full pointer-events-auto">
+                <button id="btn-cam-los" class="hud-ctrl-btn px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-slate-700 bg-slate-900/80 text-slate-300 hover:border-cyan-400 transition shadow">LOS FIXED</button>
+                <button id="btn-cam-chase" class="hud-ctrl-btn px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-cyan-400/60 bg-cyan-500/25 text-cyan-200 transition shadow">CHASE</button>
+                <button id="btn-cam-fpv" class="hud-ctrl-btn px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-slate-700 bg-slate-900/80 text-slate-300 hover:border-cyan-400 transition shadow">FPV CAM</button>
+                <button id="btn-flight-mode" class="hud-ctrl-btn px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-amber-500/50 bg-amber-500/20 text-amber-200 hover:bg-amber-500/30 transition shadow">ANGLE</button>
+                <button id="btn-rates" class="hud-ctrl-btn px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-purple-500/50 bg-purple-500/20 text-purple-200 hover:bg-purple-500/30 transition shadow">RATES: NORMAL</button>
+                <button id="btn-radio-toggle" class="hud-ctrl-btn px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-cyan-500/50 bg-cyan-500/20 text-cyan-300 hover:bg-cyan-500/35 transition shadow">RADIO: ON</button>
+                <button id="btn-slowmo" class="hud-ctrl-btn px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-slate-700 bg-slate-900/80 text-slate-300 hover:border-purple-400 transition shadow">1.0x</button>
+                <button id="btn-audio" class="hud-ctrl-btn px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-emerald-500/50 bg-emerald-500/20 text-emerald-200 hover:border-emerald-400 transition shadow">SFX: ON</button>
+                <button id="btn-bgm" class="hud-ctrl-btn px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-emerald-500/50 bg-emerald-500/20 text-emerald-200 hover:border-emerald-400 transition shadow">BGM: ON</button>
 
-                    <!-- DEMO Dropdown Anchor -->
-                    <div class="relative">
-                        <button id="btn-demo-menu" class="px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-indigo-500/60 bg-indigo-500/25 text-indigo-200 hover:bg-indigo-500/35 transition shadow">DEMO ▾</button>
-                        <div id="demo-submenu" class="hidden scrollable-menu absolute right-0 mt-1 w-64 max-h-[46dvh] overflow-y-auto overscroll-contain bg-slate-950/95 backdrop-blur-md border border-slate-700 rounded-xl shadow-2xl z-50 divide-y divide-slate-800/80">
-                            <div class="sticky top-0 bg-slate-900/95 px-3 py-1.5 text-[9px] font-mono-tech font-bold text-cyan-300 tracking-wider">5-STEP STICK &amp; FLIGHT DEMOS</div>
-                            <button data-demo="throttle" class="w-full text-left px-3 py-2 text-[11px] hover:bg-cyan-500/20 text-slate-200 flex flex-col">
-                                <span class="font-bold text-cyan-300">1. Throttle (Climb / Descend)</span>
-                                <span class="text-[9px] text-slate-400">0% → +100% (1s) → -100% (2s) → 0% (1s)</span>
-                            </button>
-                            <button data-demo="yaw" class="w-full text-left px-3 py-2 text-[11px] hover:bg-cyan-500/20 text-slate-200 flex flex-col">
-                                <span class="font-bold text-cyan-300">2. Yaw (Rotate Right / Left)</span>
-                                <span class="text-[9px] text-slate-400">0% → +100% (1s) → -100% (2s) → 0% (1s)</span>
-                            </button>
-                            <button data-demo="pitch" class="w-full text-left px-3 py-2 text-[11px] hover:bg-amber-500/20 text-slate-200 flex flex-col">
-                                <span class="font-bold text-amber-300">3. Pitch (Forward / Back)</span>
-                                <span class="text-[9px] text-slate-400">0% → +100% (1s) → -100% (2s) → 0% (1s)</span>
-                            </button>
-                            <button data-demo="roll" class="w-full text-left px-3 py-2 text-[11px] hover:bg-amber-500/20 text-slate-200 flex flex-col">
-                                <span class="font-bold text-amber-300">4. Roll (Right / Left)</span>
-                                <span class="text-[9px] text-slate-400">0% → +100% (1s) → -100% (2s) → 0% (1s)</span>
-                            </button>
-                            <button data-demo="gatepass" class="w-full text-left px-3 py-2 text-[11px] hover:bg-emerald-500/20 text-slate-200 flex flex-col">
-                                <span class="font-bold text-emerald-300">5. Goal Pass Through</span>
-                                <span class="text-[9px] text-slate-400">100% Pitch forward at 1.80m through Far Goal</span>
-                            </button>
-                            <button data-demo="stop" class="w-full text-left px-3 py-2 text-[11px] font-bold text-rose-400 hover:bg-rose-500/20">
-                                ■ Stop Demo
-                            </button>
-                        </div>
+                <!-- DEMO Dropdown Anchor -->
+                <div class="relative">
+                    <button id="btn-demo-menu" class="hud-ctrl-btn px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-indigo-500/60 bg-indigo-500/25 text-indigo-200 hover:bg-indigo-500/35 transition shadow">DEMO ▾</button>
+                    <div id="demo-submenu" class="hidden scrollable-menu absolute right-0 mt-1 w-64 max-h-[46dvh] overflow-y-auto overscroll-contain bg-slate-950/95 backdrop-blur-md border border-slate-700 rounded-xl shadow-2xl z-50 divide-y divide-slate-800/80">
+                        <div class="sticky top-0 bg-slate-900/95 px-3 py-1.5 text-[9px] font-mono-tech font-bold text-cyan-300 tracking-wider">5-STEP STICK &amp; FLIGHT DEMOS</div>
+                        <button data-demo="throttle" class="w-full text-left px-3 py-2 text-[11px] hover:bg-cyan-500/20 text-slate-200 flex flex-col">
+                            <span class="font-bold text-cyan-300">1. Throttle (Climb / Descend)</span>
+                            <span class="text-[9px] text-slate-400">0% → +100% (1s) → -100% (2s) → 0% (1s)</span>
+                        </button>
+                        <button data-demo="yaw" class="w-full text-left px-3 py-2 text-[11px] hover:bg-cyan-500/20 text-slate-200 flex flex-col">
+                            <span class="font-bold text-cyan-300">2. Yaw (Rotate Right / Left)</span>
+                            <span class="text-[9px] text-slate-400">0% → +100% (1s) → -100% (2s) → 0% (1s)</span>
+                        </button>
+                        <button data-demo="pitch" class="w-full text-left px-3 py-2 text-[11px] hover:bg-amber-500/20 text-slate-200 flex flex-col">
+                            <span class="font-bold text-amber-300">3. Pitch (Forward / Back)</span>
+                            <span class="text-[9px] text-slate-400">0% → +100% (1s) → -100% (2s) → 0% (1s)</span>
+                        </button>
+                        <button data-demo="roll" class="w-full text-left px-3 py-2 text-[11px] hover:bg-amber-500/20 text-slate-200 flex flex-col">
+                            <span class="font-bold text-amber-300">4. Roll (Right / Left)</span>
+                            <span class="text-[9px] text-slate-400">0% → +100% (1s) → -100% (2s) → 0% (1s)</span>
+                        </button>
+                        <button data-demo="gatepass" class="w-full text-left px-3 py-2 text-[11px] hover:bg-emerald-500/20 text-slate-200 flex flex-col">
+                            <span class="font-bold text-emerald-300">5. Goal Pass Through</span>
+                            <span class="text-[9px] text-slate-400">Pitch through Goal → return behind center line to re-arm &amp; repeat</span>
+                        </button>
+                        <button data-demo="stop" class="w-full text-left px-3 py-2 text-[11px] font-bold text-rose-400 hover:bg-rose-500/20">
+                            ■ Stop Demo
+                        </button>
                     </div>
-
-                    <button id="btn-open-rules" class="px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-slate-600 bg-slate-900/90 text-slate-200 hover:border-cyan-400 transition shadow">⚙ SETUP</button>
                 </div>
+
+                <button id="btn-open-rules" class="hud-ctrl-btn px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-slate-600 bg-slate-900/90 text-slate-200 hover:border-cyan-400 transition shadow">⚙ SETUP</button>
             </div>
         </div>
 
@@ -183,7 +260,7 @@
         <div id="osd-stick-overlay" class="hidden pointer-events-none absolute bottom-16 sm:bottom-20 left-1/2 -translate-x-1/2 z-10 flex items-center justify-center gap-6 sm:gap-10">
             <!-- Left Stick OSD Indicator -->
             <div class="flex flex-col items-center opacity-70">
-                <div class="relative w-24 h-24 rounded-full border border-cyan-400/60 bg-slate-950/40 flex items-center justify-center shadow-lg">
+                <div class="osd-ring relative w-24 h-24 rounded-full border border-cyan-400/60 bg-slate-950/40 flex items-center justify-center shadow-lg">
                     <div class="absolute w-full h-[1px] bg-cyan-400/50"></div>
                     <div class="absolute h-full w-[1px] bg-cyan-400/50"></div>
                     <span class="absolute top-1 text-[7px] font-mono-tech text-cyan-200">THR+</span>
@@ -194,7 +271,7 @@
 
             <!-- Right Stick OSD Indicator -->
             <div class="flex flex-col items-center opacity-70">
-                <div class="relative w-24 h-24 rounded-full border border-amber-400/60 bg-slate-950/40 flex items-center justify-center shadow-lg">
+                <div class="osd-ring relative w-24 h-24 rounded-full border border-amber-400/60 bg-slate-950/40 flex items-center justify-center shadow-lg">
                     <div class="absolute w-full h-[1px] bg-amber-400/50"></div>
                     <div class="absolute h-full w-[1px] bg-amber-400/50"></div>
                     <span class="absolute top-1 text-[7px] font-mono-tech text-amber-200">FWD</span>
@@ -208,8 +285,8 @@
         </div>
 
         <!-- BOTTOM TELEMETRY & QUICK MODE STRIP -->
-        <div class="absolute bottom-1.5 left-2 right-2 z-20 flex flex-wrap items-center justify-between gap-1 pointer-events-none">
-            <div class="flex items-center gap-2 bg-slate-950/85 backdrop-blur-md border border-slate-800 px-2.5 py-1 rounded-lg font-mono-tech text-[9px] sm:text-[11px] pointer-events-auto">
+        <div id="bottom-hud-bar" class="hud-safe-bottom absolute z-20 flex flex-wrap items-center justify-between gap-1 pointer-events-none">
+            <div id="bottom-tel-pill" class="flex items-center gap-2 bg-slate-950/85 backdrop-blur-md border border-slate-800 px-2.5 py-1 rounded-lg font-mono-tech text-[9px] sm:text-[11px] pointer-events-auto">
                 <span>THR: <strong id="tel-thr" class="text-cyan-300">50%</strong></span>
                 <span>YAW: <strong id="tel-yaw" class="text-cyan-300">0%</strong></span>
                 <span>PIT: <strong id="tel-pit" class="text-amber-300">0%</strong></span>
@@ -219,7 +296,7 @@
                 <span id="orbit-indicator" class="hidden text-slate-400">| VIEW: <strong id="tel-view" class="text-sky-300">ORBIT</strong></span>
             </div>
 
-            <div class="flex items-center gap-1 pointer-events-auto">
+            <div id="bottom-mode-bar" class="flex items-center gap-1 pointer-events-auto">
                 <button id="mode-match" class="px-2 py-1 rounded bg-cyan-500/25 border border-cyan-400/60 text-cyan-200 font-mono-tech text-[10px] sm:text-xs font-bold transition">3v3</button>
                 <button id="mode-drill" class="px-2 py-1 rounded bg-slate-900/85 border border-slate-700 text-slate-300 hover:border-cyan-400 font-mono-tech text-[10px] sm:text-xs font-bold transition">60s DRILL</button>
                 <button id="mode-training" class="px-2 py-1 rounded bg-slate-900/85 border border-slate-700 text-slate-300 hover:border-cyan-400 font-mono-tech text-[10px] sm:text-xs font-bold transition">TRAINING</button>
@@ -410,7 +487,7 @@
 
                     <ul class="list-disc list-inside text-slate-300 space-y-1 text-[11px]">
                         <li><strong>Pre-Start Grid &amp; Launch:</strong> All drones rest on the ground at Z = ±2.50m until <strong>START</strong> is pressed or any stick input is given (touch, keyboard, Xbox, or RC radio).</li>
-                        <li><strong>AI Pilot Skill Tiers:</strong> <em>Rookie</em> keeps full speed with gentler, slower-reacting AI; <em>Normal</em> balances feints, repositioning &amp; goal defense; <em>Pro</em> drives high-speed Striker charges and gives opponent-side Keeper &amp; Defender ultra-responsive goal protection.</li>
+                        <li><strong>AI Pilot Skill Tiers:</strong> <em>Rookie</em> keeps full speed with gentler, slower-reacting AI; <em>Normal</em> focuses on direct charging and only feints after multiple failed attempts; <em>Pro</em> drives high-speed Striker charges and gives opponent-side Keeper &amp; Defender ultra-responsive goal protection.</li>
                         <li><strong>Strict Center Goal &amp; Penalty Detection:</strong> Only clean center-core pass-throughs count as goals or penalties; outer-ring knocks bounce physically without false triggers. Penalties deduct <code class="text-rose-300">Math.round(0.8 × penalties)</code>.</li>
                     </ul>
                 </div>
@@ -434,15 +511,6 @@
                                 <button type="button" data-rule-althold="on" class="rule-btn py-1.5 px-2 rounded-lg bg-cyan-500/25 border border-cyan-400/60 font-mono-tech font-bold text-[10px] text-cyan-200">PID LOCK (50% THR)</button>
                                 <button type="button" data-rule-althold="off" class="rule-btn py-1.5 px-2 rounded-lg bg-slate-800 border border-slate-700 font-mono-tech font-bold text-[10px] text-slate-300">MANUAL THROTTLE</button>
                             </div>
-                        </div>
-                    </div>
-
-                    <div>
-                        <div class="text-[10px] font-mono-tech text-slate-400 mb-1">STICK SENSITIVITY / EXPO (PLAYER ONLY)</div>
-                        <div class="grid grid-cols-3 gap-1.5">
-                            <button type="button" data-rule-expo="0.3" class="rule-btn py-1.5 px-2 rounded-lg bg-slate-800 border border-slate-700 font-mono-tech font-bold text-[10px] text-slate-300">SMOOTH (30%)</button>
-                            <button type="button" data-rule-expo="0.6" class="rule-btn py-1.5 px-2 rounded-lg bg-cyan-500/25 border border-cyan-400/60 font-mono-tech font-bold text-[10px] text-cyan-200">NORMAL (60%)</button>
-                            <button type="button" data-rule-expo="1.1" class="rule-btn py-1.5 px-2 rounded-lg bg-slate-800 border border-slate-700 font-mono-tech font-bold text-[10px] text-slate-300">PRO (110%)</button>
                         </div>
                     </div>
                 </div>
@@ -489,6 +557,7 @@
             flightMode: 'angle',    // 'angle' | 'acro'
             timeScale: 1.0,
             audioEnabled: true,
+            bgmEnabled: true,
             radioVisible: true,
             scoreRed: 0,
             scoreBlue: 0,
@@ -505,10 +574,12 @@
             aiSkill: 'club',        // 'rookie' | 'club' (Normal) | 'pro'
             rearmRule: 'midfield',  // 'midfield' | 'continuous'
             altHoldEnabled: true,
-            controlExpo: 0.6,       // 0.30 (Smooth 30%) | 0.60 (Normal 60%) | 1.10 (Pro 110%) — player only
+            controlExpo: 0.6,       // 0.30 (Smooth) | 0.60 (Normal) | 1.30 (Fast) — player only
             matchEnded: false,
             activeDemo: null,
             demoElapsed: 0,
+            demoGateStage: 'approach_pass',
+            demoGateCycle: 1,
             demoStartPos: new THREE.Vector3(0, 1.80, -1.0),
             demoStartYaw: 0
         };
@@ -531,14 +602,14 @@
             goalY: 1.80,
             goalZNear: -3.10,
             goalZFar: 3.10,
-            goalInnerR: 0.15,   // 30cm inner opening
-            goalOuterR: 0.25,   // 50cm outer ring
+            goalInnerR: 0.15,      // 30cm inner opening
+            goalOuterR: 0.25,      // 50cm outer ring
             goalTubeR: 0.05,
-            goalDetectR: 0.095, // Strict center-only entry detection radius (9.5cm)
-            goalExitR: 0.115,   // Strict center-only exit corridor radius (11.5cm)
-            goalClearDepth: 0.13, // Minimum clear depth past goal plane
-            droneRadius: 0.10,  // 20cm spherical cage
-            groundY: 0.10       // Resting height on floor
+            goalDetectR: 0.095,    // Strict center-only entry detection radius (9.5cm)
+            goalExitR: 0.115,      // Strict center-only exit corridor radius (11.5cm)
+            goalClearDepth: 0.13,  // Minimum clear depth past goal plane
+            droneRadius: 0.10,     // 20cm spherical cage
+            groundY: 0.10          // Resting height on floor
         };
 
         function getSideTeamColor(side) {
@@ -548,15 +619,290 @@
         }
 
         // =========================================================================
-        // 2. PROCEDURAL WEB AUDIO ENGINE & SCORE DEDUCTION HELPER
+        // 2. PROCEDURAL WEB AUDIO ENGINE (SFX + LIFTOFF-STYLE BGM) & SCORE HELPER
         // =========================================================================
         let audioCtx = null;
         let motorOsc1 = null;
         let motorOsc2 = null;
         let motorGain = null;
 
+        // Soft endless-loop BGM engine (ambient FPV chill-electronic style inspired by "Gaps" - Nightime Burnout)
+        let bgmMasterGain = null;
+        let bgmDelaySend = null;
+        let bgmNoiseBuffer = null;
+        let bgmSchedulerId = null;
+        let bgmNextStepTime = 0;
+        let bgmStepIndex = 0;
+        const BGM_SOFT_VOLUME = 0.128; // Soft background level (20% reduced)
+        const BGM_STEP_SEC = 60 / 108 / 4; // 108 BPM, 16th-note grid
+
+        // 4-bar (64-step) atmospheric D-minor / F-major progression: Dm9 -> Bbmaj7 -> Fmaj7 -> Csus4/C
+        const BGM_CHORDS = [
+            [146.83, 174.61, 220.00, 261.63, 329.63], // Dm9
+            [116.54, 174.61, 220.00, 293.66, 349.23], // Bbmaj7
+            [174.61, 220.00, 261.63, 329.63, 392.00], // Fmaj7(9)
+            [130.81, 174.61, 196.00, 261.63, 329.63]  // Csus4 -> Cadd9 feel
+        ];
+        const BGM_BASS_ROOTS = [73.42, 58.27, 87.31, 65.41]; // D2, Bb1, F2, C2
+        const BGM_BASS_PATTERN = [1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0];
+        const BGM_ARP_MELODY = [
+            587.33, 0, 0, 659.25, 0, 0, 523.25, 0, 0, 440.00, 0, 0, 523.25, 0, 659.25, 0,
+            587.33, 0, 0, 523.25, 0, 0, 440.00, 0, 0, 349.23, 0, 0, 440.00, 0, 523.25, 0,
+            659.25, 0, 0, 587.33, 0, 0, 523.25, 0, 0, 440.00, 0, 523.25, 0, 0, 659.25, 0,
+            523.25, 0, 0, 440.00, 0, 0, 392.00, 0, 0, 440.00, 0, 0, 523.25, 0, 0, 0
+        ];
+
+        function initBgmNodes() {
+            if (!audioCtx || bgmMasterGain) return;
+            bgmMasterGain = audioCtx.createGain();
+            bgmMasterGain.gain.value = simConfig.bgmEnabled ? BGM_SOFT_VOLUME : 0.0;
+            bgmMasterGain.connect(audioCtx.destination);
+
+            const delayNode = audioCtx.createDelay(1.0);
+            delayNode.delayTime.value = BGM_STEP_SEC * 3.0;
+            const delayFilter = audioCtx.createBiquadFilter();
+            delayFilter.type = 'lowpass';
+            delayFilter.frequency.value = 1750;
+            const delayFeedback = audioCtx.createGain();
+            delayFeedback.gain.value = 0.36;
+            const delayWet = audioCtx.createGain();
+            delayWet.gain.value = 0.32;
+
+            bgmDelaySend = audioCtx.createGain();
+            bgmDelaySend.gain.value = 1.0;
+            bgmDelaySend.connect(delayNode);
+            delayNode.connect(delayFilter);
+            delayFilter.connect(delayFeedback);
+            delayFeedback.connect(delayNode);
+            delayFilter.connect(delayWet);
+            delayWet.connect(bgmMasterGain);
+
+            const bufLen = Math.floor(audioCtx.sampleRate * 0.25);
+            bgmNoiseBuffer = audioCtx.createBuffer(1, bufLen, audioCtx.sampleRate);
+            const data = bgmNoiseBuffer.getChannelData(0);
+            for (let i = 0; i < bufLen; i++) {
+                data[i] = Math.random() * 2 - 1;
+            }
+        }
+
+        function scheduleBgmPad(chordFreqs, startTime, duration) {
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(580, startTime);
+            filter.frequency.linearRampToValueAtTime(1050, startTime + duration * 0.55);
+            filter.frequency.linearRampToValueAtTime(640, startTime + duration);
+
+            const padGain = audioCtx.createGain();
+            padGain.gain.setValueAtTime(0.0001, startTime);
+            padGain.gain.linearRampToValueAtTime(0.11, startTime + 0.45);
+            padGain.gain.setValueAtTime(0.10, startTime + duration - 0.5);
+            padGain.gain.linearRampToValueAtTime(0.0001, startTime + duration + 0.15);
+
+            filter.connect(padGain);
+            padGain.connect(bgmMasterGain);
+
+            chordFreqs.forEach((freq, idx) => {
+                const osc = audioCtx.createOscillator();
+                osc.type = idx % 2 === 0 ? 'triangle' : 'sine';
+                osc.frequency.setValueAtTime(freq, startTime);
+                osc.detune.setValueAtTime((idx - 2) * 4.5, startTime);
+                osc.connect(filter);
+                osc.start(startTime);
+                osc.stop(startTime + duration + 0.2);
+            });
+        }
+
+        function scheduleBgmBass(freq, startTime, isAccent) {
+            const osc = audioCtx.createOscillator();
+            const sub = audioCtx.createOscillator();
+            const filter = audioCtx.createBiquadFilter();
+            const gain = audioCtx.createGain();
+
+            osc.type = 'sawtooth';
+            sub.type = 'sine';
+            osc.frequency.setValueAtTime(freq, startTime);
+            sub.frequency.setValueAtTime(freq, startTime);
+
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(isAccent ? 360 : 250, startTime);
+            filter.frequency.exponentialRampToValueAtTime(110, startTime + 0.26);
+
+            gain.gain.setValueAtTime(0.0001, startTime);
+            gain.gain.linearRampToValueAtTime(isAccent ? 0.22 : 0.16, startTime + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.30);
+
+            osc.connect(filter);
+            sub.connect(filter);
+            filter.connect(gain);
+            gain.connect(bgmMasterGain);
+
+            osc.start(startTime);
+            sub.start(startTime);
+            osc.stop(startTime + 0.32);
+            sub.stop(startTime + 0.32);
+        }
+
+        function scheduleBgmPluck(freq, startTime) {
+            const osc1 = audioCtx.createOscillator();
+            const osc2 = audioCtx.createOscillator();
+            const filter = audioCtx.createBiquadFilter();
+            const gain = audioCtx.createGain();
+
+            osc1.type = 'triangle';
+            osc2.type = 'sine';
+            osc1.frequency.setValueAtTime(freq, startTime);
+            osc2.frequency.setValueAtTime(freq * 2.0, startTime);
+            osc2.detune.setValueAtTime(3.5, startTime);
+
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(2400, startTime);
+            filter.frequency.exponentialRampToValueAtTime(620, startTime + 0.38);
+
+            gain.gain.setValueAtTime(0.0001, startTime);
+            gain.gain.linearRampToValueAtTime(0.14, startTime + 0.012);
+            gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.44);
+
+            osc1.connect(filter);
+            osc2.connect(filter);
+            filter.connect(gain);
+            gain.connect(bgmMasterGain);
+            gain.connect(bgmDelaySend);
+
+            osc1.start(startTime);
+            osc2.start(startTime);
+            osc1.stop(startTime + 0.46);
+            osc2.stop(startTime + 0.46);
+        }
+
+        function scheduleBgmKick(startTime) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(118, startTime);
+            osc.frequency.exponentialRampToValueAtTime(42, startTime + 0.11);
+
+            gain.gain.setValueAtTime(0.0001, startTime);
+            gain.gain.linearRampToValueAtTime(0.32, startTime + 0.006);
+            gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.22);
+
+            osc.connect(gain);
+            gain.connect(bgmMasterGain);
+            osc.start(startTime);
+            osc.stop(startTime + 0.24);
+        }
+
+        function scheduleBgmSnare(startTime) {
+            if (!bgmNoiseBuffer) return;
+            const src = audioCtx.createBufferSource();
+            src.buffer = bgmNoiseBuffer;
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.setValueAtTime(1350, startTime);
+            filter.Q.value = 1.1;
+
+            const gain = audioCtx.createGain();
+            gain.gain.setValueAtTime(0.0001, startTime);
+            gain.gain.linearRampToValueAtTime(0.11, startTime + 0.005);
+            gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.14);
+
+            src.connect(filter);
+            filter.connect(gain);
+            gain.connect(bgmMasterGain);
+            gain.connect(bgmDelaySend);
+            src.start(startTime);
+            src.stop(startTime + 0.16);
+        }
+
+        function scheduleBgmHat(startTime, openHat = false) {
+            if (!bgmNoiseBuffer) return;
+            const src = audioCtx.createBufferSource();
+            src.buffer = bgmNoiseBuffer;
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'highpass';
+            filter.frequency.setValueAtTime(6800, startTime);
+
+            const gain = audioCtx.createGain();
+            const dur = openHat ? 0.11 : 0.04;
+            gain.gain.setValueAtTime(0.0001, startTime);
+            gain.gain.linearRampToValueAtTime(openHat ? 0.045 : 0.032, startTime + 0.003);
+            gain.gain.exponentialRampToValueAtTime(0.0001, startTime + dur);
+
+            src.connect(filter);
+            filter.connect(gain);
+            gain.connect(bgmMasterGain);
+            src.start(startTime);
+            src.stop(startTime + dur + 0.02);
+        }
+
+        function scheduleBgmStep(stepIdx, t) {
+            const bar = Math.floor((stepIdx % 64) / 16);
+            const stepInBar = stepIdx % 16;
+
+            if (stepInBar === 0) {
+                scheduleBgmPad(BGM_CHORDS[bar], t, BGM_STEP_SEC * 16);
+            }
+            if (BGM_BASS_PATTERN[stepInBar]) {
+                const root = BGM_BASS_ROOTS[bar];
+                const noteFreq = stepInBar === 13 ? root * 1.5 : root;
+                scheduleBgmBass(noteFreq, t, stepInBar === 0 || stepInBar === 10);
+            }
+            const arpFreq = BGM_ARP_MELODY[stepIdx % 64];
+            if (arpFreq > 0) {
+                scheduleBgmPluck(arpFreq, t);
+            }
+            if (stepInBar === 0 || stepInBar === 6 || stepInBar === 10) {
+                scheduleBgmKick(t);
+            }
+            if (stepInBar === 4 || stepInBar === 12) {
+                scheduleBgmSnare(t);
+            }
+            if (stepInBar % 2 === 0) {
+                scheduleBgmHat(t, stepInBar === 14);
+            }
+        }
+
+        function startBgmLoop() {
+            if (!audioCtx || !bgmMasterGain) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            if (bgmSchedulerId !== null) return;
+
+            bgmNextStepTime = audioCtx.currentTime + 0.06;
+            bgmSchedulerId = setInterval(() => {
+                if (!audioCtx || !simConfig.bgmEnabled) return;
+                if (audioCtx.state === 'suspended') return;
+                while (bgmNextStepTime < audioCtx.currentTime + 0.12) {
+                    scheduleBgmStep(bgmStepIndex, bgmNextStepTime);
+                    bgmNextStepTime += BGM_STEP_SEC;
+                    bgmStepIndex = (bgmStepIndex + 1) % 64;
+                }
+            }, 25);
+        }
+
+        function stopBgmLoop() {
+            if (bgmSchedulerId !== null) {
+                clearInterval(bgmSchedulerId);
+                bgmSchedulerId = null;
+            }
+        }
+
+        function syncBgmAudio() {
+            if (!audioCtx || !bgmMasterGain) return;
+            if (simConfig.bgmEnabled) {
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                bgmMasterGain.gain.setTargetAtTime(BGM_SOFT_VOLUME, audioCtx.currentTime, 0.12);
+                startBgmLoop();
+            } else {
+                bgmMasterGain.gain.setTargetAtTime(0.0, audioCtx.currentTime, 0.08);
+                stopBgmLoop();
+            }
+        }
+
         function initAudio() {
-            if (audioCtx) return;
+            if (audioCtx) {
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                syncBgmAudio();
+                return;
+            }
             try {
                 const AudioContext = window.AudioContext || window.webkitAudioContext;
                 audioCtx = new AudioContext();
@@ -580,6 +926,9 @@
 
                 motorOsc1.start();
                 motorOsc2.start();
+
+                initBgmNodes();
+                syncBgmAudio();
             } catch (e) {}
         }
 
@@ -1120,7 +1469,7 @@
                 altIntegral: 0,
                 altHoldLocked: true,
                 strikerArmed: true,
-                aiStrikerStage: 'feint',
+                aiStrikerStage: 'rush_goal',
                 aiStateTimer: 0,
                 aiStuckTimer: 0,
                 aiFlankTimer: 0,
@@ -1130,6 +1479,8 @@
                 aiFeintDuration: 0.55,
                 aiFeintOffsetX: 0.35,
                 aiFeintOffsetY: 0.12,
+                aiFeintCooldown: 0,
+                aiFailedChargeAttempts: 0,
                 aiSweepSide: side === 'near' ? 1 : -1,
                 collisionRecoverTimer: 0,
                 goalGateState: {
@@ -1146,54 +1497,23 @@
         }
 
         function rollRandomStrikerFeint(drone) {
-            if (simConfig.aiSkill === 'pro') {
-                // Pro AI Striker skips feinting and charges immediately for the goal
+            drone.aiStateTimer = 0;
+            drone.aiStuckTimer = 0;
+            drone.aiFeintCooldown = 0;
+            drone.aiFailedChargeAttempts = 0;
+
+            if (simConfig.aiSkill === 'pro' || simConfig.aiSkill === 'club') {
+                // Pro always charges directly; Normal focuses on charging and only feints after multiple failed attempts
                 drone.aiStrikerStage = 'rush_goal';
-                drone.aiStateTimer = 0;
-                drone.aiStuckTimer = 0;
                 return;
             }
             drone.aiStrikerStage = 'feint';
-            drone.aiStateTimer = 0;
-            drone.aiStuckTimer = 0;
             const rookieDelay = simConfig.aiSkill === 'rookie' ? 0.35 : 0.0;
             drone.aiFeintDuration = 0.42 + rookieDelay + Math.random() * 0.40;
             const dirX = Math.random() < 0.5 ? -1 : 1;
             const dirY = Math.random() < 0.5 ? -1 : 1;
             drone.aiFeintOffsetX = dirX * (0.26 + Math.random() * 0.24);
             drone.aiFeintOffsetY = dirY * (0.08 + Math.random() * 0.14);
-        }
-
-        function triggerStrikerFlankBypass(drone, blockers) {
-            drone.aiStrikerStage = 'flank_bypass';
-            drone.aiStateTimer = 0;
-            drone.aiStuckTimer = 0;
-            drone.aiFlankTimer = 0.72 + Math.random() * 0.28;
-
-            const candidates = [
-                new THREE.Vector3(-0.62, ARENA.goalY + 0.06, 0),
-                new THREE.Vector3(0.62, ARENA.goalY + 0.06, 0),
-                new THREE.Vector3(0.0, ARENA.goalY + 0.44, 0),
-                new THREE.Vector3(0.0, ARENA.goalY - 0.44, 0)
-            ];
-
-            let bestCand = candidates[0];
-            let bestScore = -Infinity;
-            candidates.forEach((cand) => {
-                let minClearance = 99;
-                blockers.forEach((b) => {
-                    const d = Math.hypot(cand.x - b.position.x, cand.y - b.position.y);
-                    if (d < minClearance) minClearance = d;
-                });
-                const distFromSelf = Math.hypot(cand.x - drone.position.x, cand.y - drone.position.y);
-                const score = minClearance * 2.2 - distFromSelf * 0.45 + (Math.random() - 0.5) * 0.15;
-                if (score > bestScore) {
-                    bestScore = score;
-                    bestCand = cand;
-                }
-            });
-
-            drone.aiFlankOffset.copy(bestCand);
         }
 
         function triggerStrikerShortRetreat(drone, enemyGoalZ, attackDirZ, blockers) {
@@ -1314,20 +1634,20 @@
 
             if (simConfig.matchEnded) {
                 btn.textContent = '↻ RESTART';
-                btn.className = 'ml-1 px-2.5 py-0.5 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-mono-tech font-extrabold text-[10px] sm:text-xs tracking-wider shadow transition cursor-pointer';
+                btn.className = 'ml-1 px-2.5 py-0.5 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-mono-tech font-extrabold text-[10px] sm:text-xs tracking-wider shadow transition cursor-pointer shrink-0';
                 badge.textContent = 'ENDED';
                 badge.className = 'px-1.5 py-0.2 rounded bg-rose-500/20 text-rose-300 font-mono-tech text-[9px] font-bold';
                 clockLbl.textContent = 'FINAL';
                 clockVal.className = 'text-[11px] sm:text-xs font-bold text-rose-300 leading-none';
             } else if (simConfig.matchStarted) {
-                btn.textContent = '● LIVE';
-                btn.className = 'ml-1 px-2.5 py-0.5 rounded bg-cyan-500/25 border border-cyan-400/60 text-cyan-200 font-mono-tech font-extrabold text-[10px] sm:text-xs tracking-wider shadow transition cursor-default';
+                btn.textContent = '■ STOP';
+                btn.className = 'ml-1 px-2.5 py-0.5 rounded bg-rose-500 hover:bg-rose-400 text-white font-mono-tech font-extrabold text-[10px] sm:text-xs tracking-wider shadow-[0_0_12px_rgba(244,63,94,0.55)] transition cursor-pointer shrink-0';
                 badge.textContent = 'ARMED';
                 badge.className = 'px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 font-mono-tech text-[9px] font-bold';
                 clockVal.className = 'text-[11px] sm:text-xs font-bold text-cyan-300 leading-none';
             } else {
                 btn.textContent = '▶ START';
-                btn.className = 'ml-1 px-2.5 py-0.5 rounded bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-mono-tech font-extrabold text-[10px] sm:text-xs tracking-wider shadow-[0_0_12px_rgba(16,185,129,0.55)] transition cursor-pointer';
+                btn.className = 'ml-1 px-2.5 py-0.5 rounded bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-mono-tech font-extrabold text-[10px] sm:text-xs tracking-wider shadow-[0_0_12px_rgba(16,185,129,0.55)] transition cursor-pointer shrink-0';
                 badge.textContent = 'STANDBY';
                 badge.className = 'px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 font-mono-tech text-[9px] font-bold';
                 clockLbl.textContent = 'PAUSED';
@@ -1432,13 +1752,13 @@
         function applyStickExpo(val) {
             const s = Math.sign(val);
             const a = Math.min(1, Math.abs(val));
-            const sens = simConfig.controlExpo; // 0.30 (Smooth 30%), 0.60 (Normal 60%), 1.10 (Pro 110%) — player only
+            const sens = simConfig.controlExpo; // 0.30 (Smooth), 0.60 (Normal), 1.30 (Fast) — player only
             if (sens <= 1.0) {
                 const expoBlend = 1.0 - sens;
                 const shaped = (1.0 - expoBlend) * a + expoBlend * (a * a * a);
                 return s * Math.min(1.0, shaped * (0.65 + 0.35 * sens));
             }
-            return s * Math.min(1.0, a * sens);
+            return s * Math.min(1.30, a * sens);
         }
 
         function getAISkillParams() {
@@ -1468,14 +1788,14 @@
                     pushForce: 2.35
                 };
             }
-            // Normal (default): Balanced current behavior
+            // Normal (default): Balanced current behavior with committed goal charges
             return {
                 maxSpeed: 2.85,
                 kpPos: 3.6,
                 kdVel: 2.75,
                 aimJitter: 0.009,
                 yawMult: 1.0,
-                stuckThreshold: 0.30,
+                stuckThreshold: 0.42,
                 guardTrackScale: 0.34,
                 pushForce: 0.85
             };
@@ -1485,7 +1805,6 @@
             if (!drone.isPlayer && drone.role === 'striker') {
                 drone.collisionRecoverTimer = 0.45;
                 if (simConfig.aiSkill === 'pro') {
-                    // Pro Striker never stalls or switches to feints; only nudges back if pinned against the torus rim
                     if (hitGoalRing) {
                         const enemyGoalZ = drone.side === 'near' ? ARENA.goalZFar : ARENA.goalZNear;
                         const atkDir = drone.side === 'near' ? 1 : -1;
@@ -1501,8 +1820,7 @@
             }
         }
 
-        // Safe return routing for AI Defender / Keeper so they never enter their own goal from the back:
-        // If behind or beside the goal plane, fly below (Y = 0.92m) or wide beside (X = ±0.72m) before returning to front guard station.
+        // Safe return routing for AI Defender / Keeper so they never enter their own goal from the back
         function computeSafeDefenderReturn(drone, ownGoalZ, frontDirZ, desiredFrontPos) {
             const signedFromGoal = (drone.position.z - ownGoalZ) * frontDirZ;
             if (signedFromGoal < 0.16) {
@@ -1524,17 +1842,18 @@
 
         function computeAIStrikerWaypoint(drone, enemyGoalZ, attackDirZ, dt, timeSec, params) {
             drone.aiStateTimer += dt;
+            if (drone.aiFeintCooldown > 0) {
+                drone.aiFeintCooldown = Math.max(0, drone.aiFeintCooldown - dt);
+            }
             const isPro = simConfig.aiSkill === 'pro';
+            const isNormal = simConfig.aiSkill === 'club';
             const frontGateZ = enemyGoalZ - attackDirZ * 0.82;
             const clearExitZ = enemyGoalZ + attackDirZ * 0.42;
             const ownHalfZ = -attackDirZ * 0.75; // Behind midfield (Z = 0)
             const wideSideX = drone.aiSweepSide >= 0 ? 0.85 : -0.85;
             const radialOffCenter = Math.hypot(drone.position.x, drone.position.y - ARENA.goalY);
 
-            // PRO AI STRIKER:
-            // 1) Charge straight through the goal ring (pushing through blockers)
-            // 2) Immediately upon scoring, fly straight down below the goal (Y = 0.82m) or beside it (X = ±0.85m),
-            //    sprint back behind the center line (Z = 0) to re-arm, and immediately charge again.
+            // PRO AI STRIKER
             if (isPro) {
                 if (drone.aiStrikerStage === 'return_half' || !drone.strikerArmed) {
                     drone.aiStrikerStage = 'return_half';
@@ -1579,7 +1898,7 @@
                 return new THREE.Vector3(0.0, ARENA.goalY, clearExitZ);
             }
 
-            // Stage: 'return_half' (triggered ONLY after scoring a goal)
+            // Stage: 'return_half' (triggered after scoring a goal)
             if (drone.aiStrikerStage === 'return_half') {
                 drone.aiStuckTimer = 0;
                 const onFrontSideOfGoal = (enemyGoalZ - drone.position.z) * attackDirZ >= 0.35;
@@ -1596,9 +1915,11 @@
                     return new THREE.Vector3(wideSideX * 0.35, ARENA.goalY, ownHalfZ);
                 }
 
-                // Crossed behind center line — re-arm and start next scoring run
                 drone.strikerArmed = true;
                 rollRandomStrikerFeint(drone);
+                if (drone.aiStrikerStage === 'rush_goal') {
+                    return new THREE.Vector3(0.0, ARENA.goalY, clearExitZ);
+                }
                 return new THREE.Vector3(drone.aiFeintOffsetX, ARENA.goalY + drone.aiFeintOffsetY, frontGateZ);
             }
 
@@ -1620,7 +1941,7 @@
                 return dzAhead > -0.05 && dzAhead < 1.35 && distToGoal > -0.15;
             });
 
-            // Stage 1: Random feint movement in front of the goal zone
+            // Stage 1: Feint movement in front of the goal zone
             if (drone.aiStrikerStage === 'feint') {
                 const distToFront = (frontGateZ - drone.position.z) * attackDirZ;
                 const wobbleX = Math.sin(drone.aiStateTimer * 8.5) * 0.14;
@@ -1629,10 +1950,11 @@
                     ARENA.goalY + drone.aiFeintOffsetY,
                     frontGateZ
                 );
-                if ((distToFront <= 0.28 && drone.aiStateTimer >= drone.aiFeintDuration) || drone.aiStateTimer > 1.65) {
+                if ((distToFront <= 0.28 && drone.aiStateTimer >= drone.aiFeintDuration) || drone.aiStateTimer > 1.45) {
                     drone.aiStrikerStage = 'rush_goal';
                     drone.aiStateTimer = 0;
                     drone.aiStuckTimer = 0;
+                    drone.aiFeintCooldown = 1.5;
                 }
                 return feintTarget;
             }
@@ -1649,7 +1971,7 @@
                 return drone.aiRepositionTarget.clone();
             }
 
-            // Stage 2: Flank bypass around blockers when forward path is obstructed
+            // Stage 2: Flank bypass around blockers
             if (drone.aiStrikerStage === 'flank_bypass') {
                 const flankZ = enemyGoalZ - attackDirZ * 0.68;
                 const flankTarget = new THREE.Vector3(drone.aiFlankOffset.x, drone.aiFlankOffset.y, flankZ);
@@ -1690,6 +2012,22 @@
             }
 
             if (drone.aiStuckTimer > params.stuckThreshold) {
+                if (isNormal) {
+                    drone.aiFailedChargeAttempts = (drone.aiFailedChargeAttempts || 0) + 1;
+                    // Only feint after multiple (2+) charging attempts have failed
+                    if (drone.aiFailedChargeAttempts >= 2) {
+                        drone.aiFailedChargeAttempts = 0;
+                        drone.aiStrikerStage = 'feint';
+                        drone.aiStateTimer = 0;
+                        drone.aiStuckTimer = 0;
+                        drone.aiFeintDuration = 0.45 + Math.random() * 0.35;
+                        const dirX = Math.random() < 0.5 ? -1 : 1;
+                        const dirY = Math.random() < 0.5 ? -1 : 1;
+                        drone.aiFeintOffsetX = dirX * (0.34 + Math.random() * 0.22);
+                        drone.aiFeintOffsetY = dirY * (0.10 + Math.random() * 0.14);
+                        return new THREE.Vector3(drone.aiFeintOffsetX, ARENA.goalY + drone.aiFeintOffsetY, frontGateZ);
+                    }
+                }
                 triggerStrikerShortRetreat(drone, enemyGoalZ, attackDirZ, blockersAhead);
                 return drone.aiRepositionTarget.clone();
             }
@@ -1705,10 +2043,9 @@
             const isNear = drone.side === 'near';
             const isRookie = simConfig.aiSkill === 'rookie';
             const isPro = simConfig.aiSkill === 'pro';
-            // In Pro skill, only the opponent-side (far) Keeper & Defender get ultra-responsive protection;
-            // player-side (near) AI Keeper & Defender remain at standard Normal responsiveness.
             const isProOpponentGuard = isPro && !isNear && (drone.role === 'keeper' || drone.role === 'defender');
             const isProPlayerGuard = isPro && isNear && (drone.role === 'keeper' || drone.role === 'defender');
+
             const attackDirZ = isNear ? 1 : -1;
             const frontDirZ = isNear ? 1 : -1;
             const enemyGoalZ = isNear ? ARENA.goalZFar : ARENA.goalZNear;
@@ -1718,148 +2055,125 @@
                 drone.collisionRecoverTimer = Math.max(0, drone.collisionRecoverTimer - dt);
             }
 
-            const guardKpBase = isProPlayerGuard ? 3.6 : params.kpPos;
-            const guardKdBase = isProPlayerGuard ? 2.75 : params.kdVel;
-            const guardMaxSpdBase = isProPlayerGuard ? 2.85 : params.maxSpeed;
-            const guardTrackBase = isProPlayerGuard ? 0.34 : params.guardTrackScale;
-            const guardYawBase = isProPlayerGuard ? 1.0 : params.yawMult;
-
             let targetPos;
-            let kpPos = params.kpPos;
-            let kdVel = params.kdVel;
-            let maxSpd = params.maxSpeed;
+            let kpPos = isProPlayerGuard ? 3.6 : params.kpPos;
+            let kdVel = isProPlayerGuard ? 2.75 : params.kdVel;
+            let maxSpd = isProPlayerGuard ? 2.85 : params.maxSpeed;
+            const effectiveTrackScale = isProPlayerGuard ? 0.34 : params.guardTrackScale;
+            const effectiveYawMult = isProPlayerGuard ? 1.0 : params.yawMult;
 
             const keeperDrone = drones.find((d) => d.active && d.side === drone.side && d.role === 'keeper');
             const defenderDrone = drones.find((d) => d.active && d.side === drone.side && d.role === 'defender');
             const enemyStriker = drones.find((d) => d.active && d.side !== drone.side && d.role === 'striker');
 
             if (drone.role === 'keeper') {
-                // Natural multi-harmonic hover drift & light pendulum sway while guarding the goal ring
                 const p = drone.aiPhaseOffset;
-                const distToOwnGoal = enemyStriker ? (enemyStriker.position.z - ownGoalZ) * frontDirZ : 99;
-                const activeIntercept = isProOpponentGuard && enemyStriker && distToOwnGoal > 0.12 && distToOwnGoal < 1.55;
-                const driftScale = isRookie ? 1.35 : (activeIntercept ? 0.55 : 1.05);
-                const driftX = (Math.sin(timeSec * 1.55 + p) * 0.115 + Math.cos(timeSec * 2.65 + p * 0.7) * 0.038) * driftScale;
-                const driftY = (Math.cos(timeSec * 1.80 + p * 1.3) * 0.072 + Math.sin(timeSec * 3.05 + p) * 0.026) * driftScale;
-                const driftZ = (Math.sin(timeSec * 1.35 + p * 0.5) * 0.048 + Math.cos(timeSec * 2.35 + p) * 0.018) * driftScale;
-
                 if (isProOpponentGuard) {
-                    // Pro Opponent Keeper: Ultra-responsive, predictive goal-line protection with natural hover sway
-                    let targetX = driftX;
-                    let targetY = ARENA.goalY + driftY;
-                    let guardOffset = 0.24;
+                    // Pro Opponent Keeper: Predictive goal-lane protection with natural continuous hover drift & swing
+                    const strikerLeadX = enemyStriker ? (enemyStriker.position.x + enemyStriker.velocity.x * 0.22) : 0;
+                    const strikerLeadY = enemyStriker ? (enemyStriker.position.y + enemyStriker.velocity.y * 0.22) : ARENA.goalY;
+                    const strikerDistZ = enemyStriker ? (ownGoalZ - enemyStriker.position.z) * (-frontDirZ) : 4.0;
+                    const threatTighten = (strikerDistZ > 0 && strikerDistZ < 1.35) ? 0.72 : 1.0;
 
-                    if (enemyStriker) {
-                        const leadT = distToOwnGoal > 0 && distToOwnGoal < 2.2 ? 0.14 : 0.06;
-                        const predX = enemyStriker.position.x + enemyStriker.velocity.x * leadT;
-                        const predY = enemyStriker.position.y + enemyStriker.velocity.y * leadT;
-                        const approachingFast = distToOwnGoal > 0.12 && distToOwnGoal < 1.65;
+                    const driftX = (Math.sin(timeSec * 1.9 + p) * 0.085 + Math.cos(timeSec * 3.1 + p * 0.6) * 0.032) * threatTighten;
+                    const driftY = (Math.cos(timeSec * 2.1 + p * 1.2) * 0.055 + Math.sin(timeSec * 3.4 + p) * 0.024) * threatTighten;
+                    const driftZ = (Math.sin(timeSec * 1.6 + p * 0.4) * 0.045) * threatTighten;
 
-                        targetX = predX * 0.82 + driftX;
-                        targetY = ARENA.goalY + (predY - ARENA.goalY) * 0.82 + driftY;
-                        guardOffset = approachingFast ? 0.30 : 0.24;
-                    }
+                    const stepOut = (strikerDistZ > 0.2 && strikerDistZ < 1.45) ? 0.30 : 0.22;
+                    const guardZ = ownGoalZ + frontDirZ * stepOut + driftZ;
+                    const blockX = enemyStriker ? Math.max(-0.24, Math.min(0.24, strikerLeadX * 0.62 + driftX)) : driftX;
+                    const blockY = enemyStriker ? Math.max(ARENA.goalY - 0.20, Math.min(ARENA.goalY + 0.20, ARENA.goalY + (strikerLeadY - ARENA.goalY) * 0.62 + driftY)) : ARENA.goalY + driftY;
 
-                    const frontStation = new THREE.Vector3(
-                        Math.max(-0.26, Math.min(0.26, targetX)),
-                        Math.max(ARENA.goalY - 0.22, Math.min(ARENA.goalY + 0.22, targetY)),
-                        ownGoalZ + frontDirZ * guardOffset + driftZ
-                    );
+                    const frontStation = new THREE.Vector3(blockX, blockY, guardZ);
                     targetPos = computeSafeDefenderReturn(drone, ownGoalZ, frontDirZ, frontStation);
                     kpPos = 7.4;
                     kdVel = 4.6;
                     maxSpd = 4.65;
                 } else {
-                    const guardOffset = isRookie ? 0.34 : 0.26;
+                    const driftScale = isRookie ? 1.35 : 1.15;
+                    const driftX = (Math.sin(timeSec * 1.65 + p) * 0.105 + Math.cos(timeSec * 2.9 + p * 0.7) * 0.036) * driftScale;
+                    const driftY = (Math.cos(timeSec * 1.95 + p * 1.3) * 0.065 + Math.sin(timeSec * 3.3 + p) * 0.025) * driftScale;
+                    const driftZ = (Math.sin(timeSec * 1.40 + p * 0.5) * 0.048) * driftScale;
+
+                    const guardOffset = isRookie ? 0.34 : 0.25;
                     const guardZ = ownGoalZ + frontDirZ * guardOffset + driftZ;
                     const pairOffsetX = (defenderDrone && defenderDrone.active) ? (isRookie ? -0.14 : -0.10) : 0.0;
                     const trackX = enemyStriker
-                        ? pairOffsetX + enemyStriker.position.x * guardTrackBase + driftX
+                        ? pairOffsetX + enemyStriker.position.x * effectiveTrackScale + driftX
                         : pairOffsetX + driftX;
                     const trackY = enemyStriker
-                        ? ARENA.goalY + (enemyStriker.position.y - ARENA.goalY) * guardTrackBase + driftY
+                        ? ARENA.goalY + (enemyStriker.position.y - ARENA.goalY) * effectiveTrackScale + driftY
                         : ARENA.goalY + driftY;
 
                     const frontStation = new THREE.Vector3(
-                        Math.max(-0.28, Math.min(0.28, trackX)),
-                        Math.max(ARENA.goalY - 0.23, Math.min(ARENA.goalY + 0.23, trackY)),
+                        Math.max(-0.26, Math.min(0.26, trackX)),
+                        Math.max(ARENA.goalY - 0.22, Math.min(ARENA.goalY + 0.22, trackY)),
                         guardZ
                     );
                     targetPos = computeSafeDefenderReturn(drone, ownGoalZ, frontDirZ, frontStation);
-                    kpPos = guardKpBase * (isRookie ? 0.95 : 1.22);
-                    kdVel = guardKdBase * (isRookie ? 0.95 : 1.25);
-                    maxSpd = guardMaxSpdBase;
+                    kpPos = kpPos * (isRookie ? 0.95 : 1.22);
+                    kdVel = kdVel * (isRookie ? 0.95 : 1.25);
                 }
             } else if (drone.role === 'defender') {
-                // Coordinated goal-front partner with organic hover drift & light cyclic swing
                 const p = drone.aiPhaseOffset;
-                const distToOwnGoal = enemyStriker ? (enemyStriker.position.z - ownGoalZ) * frontDirZ : 99;
-                const activeIntercept = isProOpponentGuard && enemyStriker && distToOwnGoal > 0.15 && distToOwnGoal < 1.95;
-                const driftScale = isRookie ? 1.40 : (activeIntercept ? 0.60 : 1.12);
-                const driftX = (Math.cos(timeSec * 1.45 + p) * 0.130 + Math.sin(timeSec * 2.55 + p * 1.1) * 0.042) * driftScale;
-                const driftY = (Math.sin(timeSec * 1.75 + p * 0.8) * 0.080 + Math.cos(timeSec * 2.95 + p) * 0.028) * driftScale;
-                const driftZ = (Math.cos(timeSec * 1.30 + p * 0.9) * 0.060 + Math.sin(timeSec * 2.25 + p) * 0.020) * driftScale;
-
-                const keeperX = keeperDrone ? keeperDrone.position.x : 0.0;
-                const keeperY = keeperDrone ? keeperDrone.position.y : ARENA.goalY;
-                const keeperZ = keeperDrone ? keeperDrone.position.z : (ownGoalZ + frontDirZ * 0.25);
-
                 if (isProOpponentGuard) {
-                    // Pro Opponent Defender: High-responsiveness corridor interceptor with natural hover drift
-                    let desiredX = keeperX - 0.20 + driftX;
-                    let desiredY = keeperY + driftY;
-                    let desiredZ = ownGoalZ + frontDirZ * 0.42 + driftZ;
+                    // Pro Opponent Defender: Active predictive striker-lane sealing with organic hover drift & swing
+                    const strikerLeadX = enemyStriker ? (enemyStriker.position.x + enemyStriker.velocity.x * 0.26) : 0;
+                    const strikerLeadY = enemyStriker ? (enemyStriker.position.y + enemyStriker.velocity.y * 0.26) : ARENA.goalY;
+                    const strikerDistZ = enemyStriker ? (ownGoalZ - enemyStriker.position.z) * (-frontDirZ) : 4.0;
+                    const threatTighten = (strikerDistZ > 0 && strikerDistZ < 1.55) ? 0.72 : 1.0;
 
-                    if (enemyStriker) {
-                        const leadT = distToOwnGoal > 0 && distToOwnGoal < 2.5 ? 0.16 : 0.08;
-                        const predX = enemyStriker.position.x + enemyStriker.velocity.x * leadT;
-                        const predY = enemyStriker.position.y + enemyStriker.velocity.y * leadT;
+                    const driftX = (Math.cos(timeSec * 1.75 + p) * 0.105 + Math.sin(timeSec * 2.85 + p * 0.9) * 0.038) * threatTighten;
+                    const driftY = (Math.sin(timeSec * 2.0 + p * 0.8) * 0.068 + Math.cos(timeSec * 3.2 + p) * 0.026) * threatTighten;
+                    const driftZ = (Math.cos(timeSec * 1.5 + p * 0.7) * 0.055) * threatTighten;
 
-                        if (distToOwnGoal > 0.15 && distToOwnGoal < 2.2) {
-                            desiredX = predX * 0.92 + driftX;
-                            desiredY = ARENA.goalY + (predY - ARENA.goalY) * 0.88 + driftY;
-                            const interceptDepth = Math.max(0.36, Math.min(0.88, distToOwnGoal * 0.52));
-                            desiredZ = ownGoalZ + frontDirZ * interceptDepth + driftZ;
-                        } else {
-                            const blockSide = predX >= keeperX ? 1 : -1;
-                            desiredX = keeperX + blockSide * 0.21 + driftX;
-                            desiredY = ARENA.goalY + (predY - ARENA.goalY) * 0.55 + driftY;
-                            desiredZ = ownGoalZ + frontDirZ * 0.40 + driftZ;
-                        }
-                    }
+                    const interceptDepth = (strikerDistZ > 0.35 && strikerDistZ < 2.2)
+                        ? Math.max(0.36, Math.min(1.05, strikerDistZ * 0.52))
+                        : 0.48;
+                    const desiredZ = ownGoalZ + frontDirZ * interceptDepth + driftZ;
+                    const keeperX = keeperDrone ? keeperDrone.position.x : 0.0;
+                    const sideBias = enemyStriker
+                        ? (Math.abs(strikerLeadX - keeperX) < 0.16 ? (strikerLeadX >= 0 ? 0.16 : -0.16) : 0)
+                        : -0.18;
+                    const desiredX = Math.max(-0.48, Math.min(0.48, strikerLeadX * 0.78 + sideBias + driftX));
+                    const desiredY = Math.max(ARENA.goalY - 0.32, Math.min(ARENA.goalY + 0.32, ARENA.goalY + (strikerLeadY - ARENA.goalY) * 0.72 + driftY));
 
-                    const frontStation = new THREE.Vector3(
-                        Math.max(-0.48, Math.min(0.48, desiredX)),
-                        Math.max(ARENA.goalY - 0.30, Math.min(ARENA.goalY + 0.30, desiredY)),
-                        desiredZ
-                    );
+                    const frontStation = new THREE.Vector3(desiredX, desiredY, desiredZ);
                     targetPos = computeSafeDefenderReturn(drone, ownGoalZ, frontDirZ, frontStation);
                     kpPos = 7.0;
                     kdVel = 4.4;
                     maxSpd = 4.65;
                 } else {
+                    const driftScale = isRookie ? 1.40 : 1.15;
+                    const driftX = (Math.cos(timeSec * 1.55 + p) * 0.115 + Math.sin(timeSec * 2.7 + p * 1.1) * 0.040) * driftScale;
+                    const driftY = (Math.sin(timeSec * 1.85 + p * 0.8) * 0.075 + Math.cos(timeSec * 3.1 + p) * 0.028) * driftScale;
+                    const driftZ = (Math.cos(timeSec * 1.35 + p * 0.9) * 0.055) * driftScale;
+
+                    const keeperX = keeperDrone ? keeperDrone.position.x : 0.0;
+                    const keeperY = keeperDrone ? keeperDrone.position.y : ARENA.goalY;
+                    const keeperZ = keeperDrone ? keeperDrone.position.z : (ownGoalZ + frontDirZ * 0.25);
+
                     const blockSide = enemyStriker
                         ? (enemyStriker.position.x >= keeperX ? 1 : -1)
                         : -1;
                     const sideSpacing = isRookie ? 0.30 : 0.22;
                     const desiredX = keeperX + blockSide * sideSpacing + driftX;
                     const desiredY = (enemyStriker
-                        ? ARENA.goalY + (enemyStriker.position.y - ARENA.goalY) * (guardTrackBase * 1.25)
+                        ? ARENA.goalY + (enemyStriker.position.y - ARENA.goalY) * (effectiveTrackScale * 1.25)
                         : keeperY) + driftY;
                     const desiredZ = Math.max(
-                        (ownGoalZ + frontDirZ * (isRookie ? 0.44 : 0.34)) * frontDirZ,
+                        (ownGoalZ + frontDirZ * (isRookie ? 0.44 : 0.32)) * frontDirZ,
                         (keeperZ + frontDirZ * 0.16) * frontDirZ
                     ) * frontDirZ + driftZ;
 
                     const frontStation = new THREE.Vector3(
-                        Math.max(-0.42, Math.min(0.42, desiredX)),
-                        Math.max(ARENA.goalY - 0.27, Math.min(ARENA.goalY + 0.27, desiredY)),
+                        Math.max(-0.40, Math.min(0.40, desiredX)),
+                        Math.max(ARENA.goalY - 0.26, Math.min(ARENA.goalY + 0.26, desiredY)),
                         desiredZ
                     );
                     targetPos = computeSafeDefenderReturn(drone, ownGoalZ, frontDirZ, frontStation);
-                    kpPos = guardKpBase * (isRookie ? 0.95 : 1.22);
-                    kdVel = guardKdBase * (isRookie ? 0.95 : 1.25);
-                    maxSpd = guardMaxSpdBase;
+                    kpPos = kpPos * (isRookie ? 0.95 : 1.22);
+                    kdVel = kdVel * (isRookie ? 0.95 : 1.25);
                 }
             } else {
                 targetPos = computeAIStrikerWaypoint(drone, enemyGoalZ, attackDirZ, dt, timeSec, params);
@@ -1882,7 +2196,8 @@
                 } else if (drone.aiStrikerStage === 'rush_goal') {
                     kpPos = params.kpPos * (isRookie ? 1.0 : 1.30);
                     kdVel = params.kdVel * (isRookie ? 1.0 : 1.30);
-                    maxSpd = params.maxSpeed * 0.98;
+                    // Normal AI Striker charge speed increased by 10% (0.98 * 1.10 = 1.078)
+                    maxSpd = params.maxSpeed * (isRookie ? 0.98 : 1.078);
                 } else if (drone.aiStrikerStage === 'return_half') {
                     kpPos = params.kpPos * (isRookie ? 1.0 : 1.28);
                     kdVel = params.kdVel * (isRookie ? 1.0 : 1.25);
@@ -1928,11 +2243,9 @@
             const rightAcc = axWorld * basis.rx + azWorld * basis.rz;
 
             const cmdLimit = isProOpponentGuard ? 1.0 : 0.95;
-            const thrMin = isProOpponentGuard ? 0.08 : 0.15;
-            const thrMax = isProOpponentGuard ? 0.92 : 0.85;
             const pitchCmd = Math.max(-cmdLimit, Math.min(cmdLimit, fwdAcc / 10.5));
             const rollCmd = Math.max(-cmdLimit, Math.min(cmdLimit, rightAcc / 10.5));
-            const thrCmd = Math.max(thrMin, Math.min(thrMax, 0.5 + ayWorld / 13.6));
+            const thrCmd = Math.max(isProOpponentGuard ? 0.08 : 0.15, Math.min(isProOpponentGuard ? 0.92 : 0.85, 0.5 + ayWorld / 13.6));
 
             let desiredYaw = drone.yaw;
             let yawKp = 1.45;
@@ -1949,23 +2262,19 @@
                     desiredYaw = Math.atan2(desVx, desVz);
                 }
             } else if (drone.role === 'defender' || drone.role === 'keeper') {
-                const baseYaw = isNear ? 0 : Math.PI;
-                const yawSway = Math.sin(timeSec * 1.50 + drone.aiPhaseOffset) * 0.085 + Math.cos(timeSec * 2.45 + drone.aiPhaseOffset) * 0.032;
                 if (isProOpponentGuard && enemyStriker) {
-                    const trackYaw = Math.atan2(enemyStriker.position.x - drone.position.x, enemyStriker.position.z - drone.position.z);
-                    desiredYaw = trackYaw + yawSway * 0.55;
+                    desiredYaw = Math.atan2(enemyStriker.position.x - drone.position.x, enemyStriker.position.z - drone.position.z) + Math.sin(timeSec * 1.55 + drone.aiPhaseOffset) * 0.09;
                     yawKp = 4.2;
                 } else {
-                    desiredYaw = baseYaw + yawSway;
+                    const baseYaw = isNear ? 0 : Math.PI;
+                    desiredYaw = baseYaw + Math.sin(timeSec * 1.4 + drone.aiPhaseOffset) * 0.11;
                     yawKp = 2.6;
                 }
             } else if (Math.hypot(desVx, desVz) > 0.22) {
                 desiredYaw = Math.atan2(desVx, desVz);
             }
 
-            yawKp *= (drone.role === 'defender' || drone.role === 'keeper')
-                ? (isProOpponentGuard ? 1.65 : guardYawBase)
-                : params.yawMult;
+            yawKp *= isProOpponentGuard ? 1.65 : effectiveYawMult;
 
             let yawErr = desiredYaw - drone.yaw;
             while (yawErr > Math.PI) yawErr -= Math.PI * 2;
@@ -2041,15 +2350,14 @@
                 drone.yawRate += (targetYawRate - drone.yawRate) * Math.min(1, dt * 6.5);
                 drone.yaw -= drone.yawRate * dt;
 
-                if (simConfig.flightMode === 'angle') {
+                if (simConfig.flightMode === 'angle' || !drone.isPlayer) {
                     const maxTilt = THREE.MathUtils.degToRad(42);
                     let targetPitch = pitchStick * maxTilt;
                     let targetRoll = rollStick * maxTilt;
-                    // Add subtle cyclic pendulum swing to hovering AI Keepers & Defenders for realistic drone motion
+                    // Subtle cyclic attitude swing for AI defenders & keepers so hovering looks natural
                     if (!drone.isPlayer && (drone.role === 'keeper' || drone.role === 'defender')) {
-                        const p = drone.aiPhaseOffset;
-                        targetRoll += Math.sin(timeSec * 1.65 + p) * 0.048 + Math.cos(timeSec * 2.8 + p) * 0.018;
-                        targetPitch += Math.cos(timeSec * 1.45 + p * 0.8) * 0.038 + Math.sin(timeSec * 2.5 + p) * 0.015;
+                        targetRoll += Math.sin(timeSec * 1.8 + drone.aiPhaseOffset) * 0.048;
+                        targetPitch += Math.cos(timeSec * 1.5 + drone.aiPhaseOffset * 1.2) * 0.036;
                     }
                     drone.pitchAngle += (targetPitch - drone.pitchAngle) * Math.min(1, dt * 11.0);
                     drone.rollAngle += (targetRoll - drone.rollAngle) * Math.min(1, dt * 11.0);
@@ -2065,7 +2373,7 @@
                 let verticalAccel = 0;
                 const thrCentered = Math.abs(thr - 0.5) < 0.04;
 
-                if (simConfig.altHoldEnabled) {
+                if (simConfig.altHoldEnabled || !drone.isPlayer) {
                     if (thrCentered) {
                         if (!drone.altHoldLocked) {
                             drone.targetAltitude = Math.max(r + 0.05, Math.min(ARENA.height - r - 0.05, drone.position.y));
@@ -2092,12 +2400,12 @@
                 }
 
                 const basis = getHorizontalBasis(drone.yaw);
-                const horizAccelMag = simConfig.flightMode === 'angle' ? 10.5 : 8.5;
+                const horizAccelMag = (simConfig.flightMode === 'angle' || !drone.isPlayer) ? 10.5 : 8.5;
 
-                const pitchDrive = simConfig.flightMode === 'angle'
+                const pitchDrive = (simConfig.flightMode === 'angle' || !drone.isPlayer)
                     ? (drone.pitchAngle / THREE.MathUtils.degToRad(42)) * horizAccelMag
                     : pitchStick * horizAccelMag;
-                const rollDrive = simConfig.flightMode === 'angle'
+                const rollDrive = (simConfig.flightMode === 'angle' || !drone.isPlayer)
                     ? (drone.rollAngle / THREE.MathUtils.degToRad(42)) * horizAccelMag
                     : rollStick * horizAccelMag;
 
@@ -2163,7 +2471,7 @@
                     }
                 }
 
-                // Circular Torus Goal Rim Deflection & Strict Middle-Only Pass-Through / Penalty Validation
+                // Circular Torus Goal Rim Deflection & Strict Center-Only Pass-Through / Penalty Validation
                 [
                     { z: ARENA.goalZNear, goalSide: 'near', frontSign: -1 },
                     { z: ARENA.goalZFar, goalSide: 'far', frontSign: 1 }
@@ -2172,7 +2480,7 @@
                     const radialXY = Math.hypot(drone.position.x, drone.position.y - ARENA.goalY);
                     const torusMajorR = (ARENA.goalInnerR + ARENA.goalOuterR) * 0.5;
 
-                    // 1. Physical Torus Rim Bounce
+                    // 1) Physical Torus Rim Collision Bounce
                     if (Math.abs(dz) < ARENA.goalTubeR + r && radialXY > 0.001) {
                         const ringCenterX = (drone.position.x / radialXY) * torusMajorR;
                         const ringCenterY = ARENA.goalY + ((drone.position.y - ARENA.goalY) / radialXY) * torusMajorR;
@@ -2196,48 +2504,40 @@
                         }
                     }
 
-                    // Midfield re-arm check for Strikers
+                    // Midfield re-arm check
                     if (drone.role === 'striker' && !drone.strikerArmed) {
                         if ((drone.side === 'near' && drone.position.z <= 0) || (drone.side === 'far' && drone.position.z >= 0)) {
                             drone.strikerArmed = true;
                         }
                     }
 
-                    // 2. Strict Middle-Only Goal / Penalty Detection (eliminates outer-ring false triggers)
+                    // 2) Strict Middle-Only Goal & Penalty Detection (prevents outer-ring knocks from triggering)
                     const postRadialXY = Math.hypot(drone.position.x, drone.position.y - ARENA.goalY);
                     const prevSignedDepth = (drone.prevZ - g.z) * g.frontSign;
                     const signedDepth = (drone.position.z - g.z) * g.frontSign;
                     const prevState = drone.goalGateState[g.goalSide];
                     const isOwnGoalDefenderOrKeeper = (drone.role === 'defender' || drone.role === 'keeper') && drone.side === g.goalSide;
-                    const insideStrictCore = postRadialXY < ARENA.goalDetectR;
+
+                    const strictlyInCenterCore = postRadialXY <= ARENA.goalDetectR;
                     const insideExitCorridor = postRadialXY <= ARENA.goalExitR;
 
                     if (prevState === 'outside') {
-                        if (insideStrictCore) {
-                            if (signedDepth > -ARENA.goalClearDepth && signedDepth < -0.015 && prevSignedDepth <= signedDepth + 0.005) {
-                                // Clean front-side entry into the strict center core
-                                drone.goalGateState[g.goalSide] = 'inside_front';
-                                drone.goalGateEnteredPlane[g.goalSide] = false;
-                            } else if (prevSignedDepth <= 0 && signedDepth > 0 && signedDepth < ARENA.goalClearDepth + 0.08) {
-                                // Fast single-frame front-to-back crossing through strict center core
-                                drone.goalGateState[g.goalSide] = 'inside_front';
-                                drone.goalGateEnteredPlane[g.goalSide] = true;
-                            } else if ((signedDepth > 0.015 && signedDepth < ARENA.goalClearDepth && prevSignedDepth >= signedDepth - 0.005) || (prevSignedDepth >= 0 && signedDepth < 0 && signedDepth > -ARENA.goalClearDepth - 0.08)) {
-                                // Clean rear-side entry strictly through the center core
-                                drone.goalGateState[g.goalSide] = 'inside_rear';
-                                drone.goalGateEnteredPlane[g.goalSide] = true;
-                                if (!simConfig.activeDemo && isOwnGoalDefenderOrKeeper) {
-                                    const roleLabel = drone.role === 'keeper' ? 'Keeper' : 'Defender';
-                                    handlePenalty(drone.team, `${roleLabel} entered own goal from back!`);
-                                }
+                        if (strictlyInCenterCore && prevSignedDepth < 0 && signedDepth >= 0) {
+                            // Crossed center plane from front to back
+                            drone.goalGateState[g.goalSide] = 'inside_front';
+                            drone.goalGateEnteredPlane[g.goalSide] = true;
+                        } else if (strictlyInCenterCore && prevSignedDepth > 0 && signedDepth <= 0) {
+                            // Crossed center plane from back to front
+                            drone.goalGateState[g.goalSide] = 'inside_rear';
+                            drone.goalGateEnteredPlane[g.goalSide] = true;
+                            if (!simConfig.activeDemo && isOwnGoalDefenderOrKeeper) {
+                                const roleLabel = drone.role === 'keeper' ? 'Keeper' : 'Defender';
+                                handlePenalty(drone.team, `${roleLabel} entered own goal from back!`);
                             }
                         }
                     } else if (prevState === 'inside_front') {
-                        if (signedDepth >= 0.02 && insideStrictCore) {
-                            drone.goalGateEnteredPlane[g.goalSide] = true;
-                        }
-
-                        if (signedDepth >= ARENA.goalClearDepth && insideExitCorridor && drone.goalGateEnteredPlane[g.goalSide]) {
+                        if (signedDepth >= ARENA.goalClearDepth && insideExitCorridor) {
+                            // Clean complete front-to-back pass-through
                             drone.goalGateState[g.goalSide] = 'outside';
                             drone.goalGateEnteredPlane[g.goalSide] = false;
                             if (!simConfig.activeDemo && drone.role === 'striker' && drone.side !== g.goalSide) {
@@ -2247,22 +2547,29 @@
                                     handlePenalty(drone.team, 'Striker not re-armed at midfield!');
                                 }
                             }
-                        } else if (signedDepth < -ARENA.goalClearDepth || !insideExitCorridor) {
-                            const didPartialPass = drone.goalGateEnteredPlane[g.goalSide] && signedDepth < -ARENA.goalClearDepth;
+                        } else if (signedDepth <= -0.05) {
+                            // Reversed back out the front after crossing the center plane
+                            const didCrossCenter = drone.goalGateEnteredPlane[g.goalSide];
                             drone.goalGateState[g.goalSide] = 'outside';
                             drone.goalGateEnteredPlane[g.goalSide] = false;
-                            if (didPartialPass && !simConfig.activeDemo && drone.role === 'striker' && drone.side !== g.goalSide) {
+                            if (didCrossCenter && !simConfig.activeDemo && drone.role === 'striker' && drone.side !== g.goalSide) {
                                 handlePenalty(drone.team, 'Partial pass-through reversal!');
                             }
-                        }
-                    } else if (prevState === 'inside_rear') {
-                        if (signedDepth <= -ARENA.goalClearDepth || signedDepth > ARENA.goalClearDepth || !insideExitCorridor) {
-                            const completedReversePass = signedDepth <= -ARENA.goalClearDepth && insideExitCorridor;
+                        } else if (postRadialXY > ARENA.goalInnerR) {
+                            // Bounced sideways off the ring — reset without false penalty
                             drone.goalGateState[g.goalSide] = 'outside';
                             drone.goalGateEnteredPlane[g.goalSide] = false;
-                            if (completedReversePass && !simConfig.activeDemo && drone.role === 'striker') {
+                        }
+                    } else if (prevState === 'inside_rear') {
+                        if (signedDepth <= -ARENA.goalClearDepth && insideExitCorridor) {
+                            drone.goalGateState[g.goalSide] = 'outside';
+                            drone.goalGateEnteredPlane[g.goalSide] = false;
+                            if (!simConfig.activeDemo && drone.role === 'striker') {
                                 handlePenalty(drone.team, 'Opposite-direction goal entry!');
                             }
+                        } else if (signedDepth >= 0.06 || postRadialXY > ARENA.goalInnerR) {
+                            drone.goalGateState[g.goalSide] = 'outside';
+                            drone.goalGateEnteredPlane[g.goalSide] = false;
                         }
                     }
                 });
@@ -2311,8 +2618,7 @@
                             triggerAICollisionRecovery(b);
                         }
 
-                        // Allow AI Striker to push through opposing defenders/keepers while charging for the goal,
-                        // and let Pro opponent-side Keeper/Defender firmly brace & repel approaching Strikers
+                        // Striker push-through vs Pro opponent-side Defender/Keeper goal-protection repel
                         [
                             { attacker: a, blocker: b },
                             { attacker: b, blocker: a }
@@ -2324,11 +2630,17 @@
                                 blocker.velocity.x += (blocker.position.x >= 0 ? 1 : -1) * (pushStrength * 0.35);
                                 attacker.velocity.z += atkDir * (pushStrength * 0.55);
                             }
-
-                            if (simConfig.aiSkill === 'pro' && !blocker.isPlayer && blocker.side === 'far' && (blocker.role === 'keeper' || blocker.role === 'defender') && attacker.side === 'near' && attacker.role === 'striker') {
-                                attacker.velocity.z -= 1.35;
+                            if (
+                                simConfig.aiSkill === 'pro' &&
+                                !blocker.isPlayer &&
+                                blocker.side === 'far' &&
+                                (blocker.role === 'keeper' || blocker.role === 'defender') &&
+                                attacker.side === 'near' &&
+                                attacker.role === 'striker'
+                            ) {
+                                attacker.velocity.z -= 1.45;
                                 attacker.velocity.x += (attacker.position.x >= blocker.position.x ? 1 : -1) * 0.45;
-                                blocker.velocity.z *= 0.45;
+                                blocker.velocity.z += 0.35;
                             }
                         });
                     }
@@ -2374,6 +2686,7 @@
                 scorerDrone.aiStrikerStage = 'return_half';
                 scorerDrone.aiStateTimer = 0;
                 scorerDrone.aiStuckTimer = 0;
+                scorerDrone.aiFailedChargeAttempts = 0;
                 scorerDrone.aiSweepSide = scorerDrone.position.x >= 0 ? 1 : -1;
                 scorerDrone.aiReturnBypassMode = Math.random() < 0.65 ? 'down' : 'side';
             }
@@ -2477,7 +2790,7 @@
         }
 
         // =========================================================================
-        // 6. STICK-DRIVEN 5-STEP REPEATING DEMOS & 100% PITCH GOAL PASS THROUGH
+        // 6. STICK-DRIVEN 5-STEP REPEATING DEMOS & REPEATING GOAL PASS THROUGH
         // =========================================================================
         function evalStickFiveStepCycle(localT) {
             if (localT < 0.45) {
@@ -2517,10 +2830,12 @@
             }
             simConfig.activeDemo = demoName;
             simConfig.demoElapsed = 0;
+            simConfig.demoGateStage = 'approach_pass';
+            simConfig.demoGateCycle = 1;
 
             if (demoName === 'gatepass') {
-                playerDrone.position.set(0, ARENA.goalY, -1.60);
-                playerDrone.prevZ = -1.60;
+                playerDrone.position.set(0, ARENA.goalY, -1.20);
+                playerDrone.prevZ = -1.20;
                 playerDrone.velocity.set(0, 0, 0);
                 playerDrone.yaw = 0;
                 playerDrone.yawRate = 0;
@@ -2582,19 +2897,64 @@
             const farGoalColorName = getSideTeamColor('far').toUpperCase();
 
             if (demo === 'gatepass') {
-                controlState.throttle = 0.5;
-                controlState.yaw = 0;
-                controlState.roll = 0;
-                if (playerDrone.position.z < ARENA.goalZFar + 0.55 && simConfig.demoElapsed < 4.5) {
-                    controlState.pitch = 1.0;
-                    titleEl.textContent = 'DEMO: 100% PITCH GOAL PASS';
-                    descEl.textContent = `Pitch +100% forward at 1.80m into ${farGoalColorName} ring...`;
+                // Keep drone neatly centered on X=0 and facing forward (yaw=0)
+                const rollFix = Math.max(-0.4, Math.min(0.4, -playerDrone.position.x * 1.4 - playerDrone.velocity.x * 0.6));
+                let yawErr = 0 - playerDrone.yaw;
+                while (yawErr > Math.PI) yawErr -= Math.PI * 2;
+                while (yawErr < -Math.PI) yawErr += Math.PI * 2;
+                controlState.yaw = Math.max(-0.5, Math.min(0.5, -yawErr * 2.2));
+                controlState.roll = rollFix;
+
+                if (simConfig.demoGateStage === 'approach_pass') {
+                    const altErr = ARENA.goalY - playerDrone.position.y;
+                    controlState.throttle = Math.abs(altErr) < 0.04
+                        ? 0.5
+                        : Math.max(0.25, Math.min(0.75, 0.5 + altErr * 0.9 - playerDrone.velocity.y * 0.25));
+                    controlState.pitch = 0.85;
+                    titleEl.textContent = `GOAL PASS (#${simConfig.demoGateCycle})`;
+                    descEl.textContent = `Pitching forward cleanly through ${farGoalColorName} Goal at 1.80m...`;
+
+                    if (playerDrone.position.z >= ARENA.goalZFar + 0.40) {
+                        playerDrone.strikerArmed = false;
+                        simConfig.demoGateStage = 'drop_below';
+                    }
+                } else if (simConfig.demoGateStage === 'drop_below') {
+                    controlState.pitch = Math.max(-0.35, Math.min(0.2, -playerDrone.velocity.z * 0.35));
+                    const dropErr = 0.95 - playerDrone.position.y;
+                    controlState.throttle = Math.max(0.15, Math.min(0.5, 0.5 + dropErr * 0.95));
+                    titleEl.textContent = `GOAL PASS (#${simConfig.demoGateCycle})`;
+                    descEl.textContent = 'Goal cleared! Dropping below ring to return safely...';
+
+                    if (playerDrone.position.y <= 1.12) {
+                        simConfig.demoGateStage = 'return_center';
+                    }
+                } else if (simConfig.demoGateStage === 'return_center') {
+                    const altErr = 1.00 - playerDrone.position.y;
+                    controlState.throttle = Math.abs(altErr) < 0.05
+                        ? 0.5
+                        : Math.max(0.25, Math.min(0.75, 0.5 + altErr * 0.85 - playerDrone.velocity.y * 0.2));
+                    controlState.pitch = -0.88;
+                    titleEl.textContent = `GOAL PASS (#${simConfig.demoGateCycle})`;
+                    descEl.textContent = 'Flying behind center line (Z = 0m) to re-arm Striker...';
+
+                    if (playerDrone.position.z <= -0.95) {
+                        playerDrone.strikerArmed = true;
+                        simConfig.demoGateStage = 'climb_realign';
+                    }
                 } else {
-                    controlState.pitch = 0;
-                    titleEl.textContent = 'DEMO: GOAL CLEAR — LEVELING';
-                    descEl.textContent = `Centering pitch to hover past ${farGoalColorName} Goal.`;
-                    if (simConfig.demoElapsed > 6.2) stopActiveDemo();
+                    const zErr = -1.20 - playerDrone.position.z;
+                    controlState.pitch = Math.max(-0.45, Math.min(0.45, zErr * 0.8 - playerDrone.velocity.z * 0.35));
+                    const climbErr = ARENA.goalY - playerDrone.position.y;
+                    controlState.throttle = Math.max(0.5, Math.min(0.88, 0.5 + climbErr * 0.95 - playerDrone.velocity.y * 0.2));
+                    titleEl.textContent = `GOAL PASS (#${simConfig.demoGateCycle})`;
+                    descEl.textContent = 'Re-armed behind midfield! Climbing to 1.80m for next pass...';
+
+                    if (Math.abs(playerDrone.position.y - ARENA.goalY) < 0.08 && Math.abs(playerDrone.velocity.y) < 0.25) {
+                        simConfig.demoGateCycle += 1;
+                        simConfig.demoGateStage = 'approach_pass';
+                    }
                 }
+
                 updateGimbalVisuals();
                 return;
             }
@@ -2645,7 +3005,7 @@
         }
 
         // =========================================================================
-        // 7. MODE 2 GIMBALS, AUTO-CENTERING KEYBOARD, GAMEPAD, RC RADIO & GESTURES
+        // 7. MODE 2 GIMBALS, KEYBOARD, XBOX & RC RADIO CONTROLLER INPUT
         // =========================================================================
         const stickLeftEl = document.getElementById('stick-left');
         const stickRightEl = document.getElementById('stick-right');
@@ -2748,24 +3108,17 @@
         bindGimbal(gimbalRightEl, 'right');
 
         const keysPressed = new Set();
-        const STICK_KEY_CODES = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 
         window.addEventListener('keydown', (e) => {
             const code = e.code;
             const rulesOpen = !document.getElementById('rules-drawer').classList.contains('hidden');
-            const isStickKey = STICK_KEY_CODES.includes(code);
-            if (isStickKey || code === 'Space' || code === 'Enter') {
+            const isFlightStickKey = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(code);
+            if (isFlightStickKey || code === 'Space' || code === 'Enter') {
                 if (!rulesOpen) e.preventDefault();
             }
             initAudio();
-            if (!rulesOpen && !simConfig.matchStarted && !simConfig.matchEnded) {
-                if (code === 'Space' || code === 'Enter') {
-                    startMatch();
-                    return;
-                }
-                if (isStickKey) {
-                    startMatch();
-                }
+            if (!rulesOpen && !simConfig.matchStarted && !simConfig.matchEnded && (code === 'Space' || code === 'Enter' || isFlightStickKey)) {
+                startMatch();
             }
             if (!rulesOpen && code === 'KeyR') {
                 stopActiveDemo();
@@ -2774,7 +3127,7 @@
                 resetMatchPositions(true);
                 return;
             }
-            if (simConfig.activeDemo && isStickKey) {
+            if (simConfig.activeDemo && isFlightStickKey) {
                 stopActiveDemo();
             }
             keysPressed.add(code);
@@ -2802,27 +3155,46 @@
             if (document.hidden) clearAllKeysAndCenter();
         });
 
+        // Distinguish RC Radio Controllers (e.g. RadioMaster T8L / EdgeTX / OpenTX) from Xbox / Standard Gamepads
         function isRadioController(gp) {
+            if (!gp) return false;
             const id = (gp.id || '').toLowerCase();
-            const radioKeywords = [
-                'radiomaster', 't8l', 'tx12', 'tx16', 'boxer', 'zorro', 'pocket',
-                'edgetx', 'opentx', 'frsky', 'taranis', 'jumper', 'betafpv',
-                'literadio', 'flysky', 'spektrum', 'tbs', 'tango', 'mambo',
-                'iflight', 'commando', '4f54', '1209', '0483'
-            ];
-            if (radioKeywords.some((k) => id.includes(k))) return true;
-            const xboxKeywords = ['xbox', 'xinput', 'microsoft', '045e', 'dualshock', 'dualsense', 'playstation', '054c', 'nintendo', '057e'];
-            if (xboxKeywords.some((k) => id.includes(k))) return false;
-            return gp.mapping !== 'standard';
+            if (id.includes('xbox') || id.includes('xinput') || id.includes('dualshock') || id.includes('dualsense') || id.includes('playstation') || id.includes('pro controller')) {
+                return false;
+            }
+            if (
+                id.includes('radiomaster') ||
+                id.includes('edgetx') ||
+                id.includes('opentx') ||
+                id.includes('t8l') ||
+                id.includes('tx16') ||
+                id.includes('tx12') ||
+                id.includes('zorro') ||
+                id.includes('boxer') ||
+                id.includes('pocket') ||
+                id.includes('frsky') ||
+                id.includes('jumper') ||
+                id.includes('betafpv') ||
+                id.includes('tbs') ||
+                id.includes('flysky') ||
+                id.includes('spektrum') ||
+                id.includes('futaba') ||
+                id.includes('elrs') ||
+                id.includes('joystick')
+            ) {
+                return true;
+            }
+            // Fallback: non-standard mapping with >= 4 axes (standard RC USB HID joysticks)
+            return gp.mapping !== 'standard' && gp.axes && gp.axes.length >= 4;
         }
 
         function pollKeyboardAndGamepad(dt) {
-            if (simConfig.matchEnded) return;
+            if (simConfig.activeDemo || simConfig.matchEnded) return;
 
-            const rulesOpen = !document.getElementById('rules-drawer').classList.contains('hidden');
             let gpConnected = false;
             let gpIsRadio = false;
             let gpThr = null, gpYaw = null, gpPitch = null, gpRoll = null;
+            let gpStickMovedToStart = false;
 
             if (navigator.getGamepads) {
                 const pads = navigator.getGamepads();
@@ -2831,55 +3203,41 @@
                     if (gp && gp.connected) {
                         gpConnected = true;
                         gpIsRadio = isRadioController(gp);
-                        const a0 = gp.axes[0] || 0;
-                        const a1 = gp.axes[1] || 0;
-                        const a2 = gp.axes[2] || 0;
-                        const a3 = gp.axes[3] || 0;
+                        const rawAxes = [gp.axes[0] || 0, gp.axes[1] || 0, gp.axes[2] || 0, gp.axes[3] || 0];
 
-                        // Auto-start match immediately on any stick movement from standby (Xbox or RC Radio)
-                        if (!simConfig.matchStarted && !rulesOpen && !simConfig.activeDemo) {
+                        // While grounded in standby, capture baseline axes so resting sticks don't false-trigger;
+                        // moving any stick > 0.18 from baseline launches the match immediately.
+                        if (!simConfig.matchStarted) {
                             if (!gpStandbyAxes) {
-                                gpStandbyAxes = [a0, a1, a2, a3];
+                                gpStandbyAxes = rawAxes.slice();
                             } else {
-                                const moved =
-                                    Math.abs(a0 - gpStandbyAxes[0]) > 0.14 ||
-                                    Math.abs(a1 - gpStandbyAxes[1]) > 0.14 ||
-                                    Math.abs(a2 - gpStandbyAxes[2]) > 0.14 ||
-                                    Math.abs(a3 - gpStandbyAxes[3]) > 0.14;
-                                if (moved) {
-                                    startMatch();
+                                for (let k = 0; k < 4; k++) {
+                                    if (Math.abs(rawAxes[k] - gpStandbyAxes[k]) > 0.18) {
+                                        gpStickMovedToStart = true;
+                                        break;
+                                    }
                                 }
                             }
                         }
 
+                        const dz = (v) => (Math.abs(v) < 0.10 ? 0 : v);
                         if (gpIsRadio) {
-                            // RC Radio Controller (e.g. RadioMaster T8L / EdgeTX / OpenTX):
-                            // axes[0] = Right Stick Roll, axes[1] = Right Stick Pitch,
-                            // axes[2] = Left Stick Yaw,  axes[3] = Left Stick Throttle
-                            const dzRC = (v) => (Math.abs(v) < 0.06 ? 0 : v);
-                            const rRoll = dzRC(a0);
-                            const rPitch = dzRC(a1);
-                            const rYaw = dzRC(a2);
-                            const rThr = dzRC(a3);
-                            if (simConfig.activeDemo && (Math.abs(rRoll) > 0.25 || Math.abs(rPitch) > 0.25 || Math.abs(rYaw) > 0.25)) {
-                                stopActiveDemo();
-                            }
-                            if (rRoll !== 0 || rPitch !== 0 || rYaw !== 0 || rThr !== 0) {
-                                gpRoll = Math.max(-1, Math.min(1, rRoll));
-                                gpPitch = Math.max(-1, Math.min(1, rPitch));
-                                gpYaw = Math.max(-1, Math.min(1, rYaw));
-                                gpThr = Math.max(0, Math.min(1, 0.5 + rThr * 0.5));
-                            }
+                            // Fixed Radio Controller (e.g., RadioMaster T8L) Mode 2 USB HID channel mapping:
+                            // axes[0] -> Roll, axes[1] -> Pitch, axes[2] -> Yaw, axes[3] -> Throttle
+                            const a0 = dz(rawAxes[0]);
+                            const a1 = dz(rawAxes[1]);
+                            const a2 = dz(rawAxes[2]);
+                            const a3 = dz(rawAxes[3]);
+                            gpRoll = a0;
+                            gpPitch = a1;
+                            gpYaw = a2;
+                            gpThr = Math.max(0, Math.min(1, 0.5 + a3 * 0.5));
                         } else {
-                            // Standard Xbox / Gamepad mapping (kept unchanged)
-                            const dz = (v) => (Math.abs(v) < 0.12 ? 0 : v);
-                            const lx = dz(a0);
-                            const ly = dz(a1);
-                            const rx = dz(a2);
-                            const ry = dz(a3);
-                            if (simConfig.activeDemo && (Math.abs(lx) > 0.25 || Math.abs(ly) > 0.25 || Math.abs(rx) > 0.25 || Math.abs(ry) > 0.25)) {
-                                stopActiveDemo();
-                            }
+                            // Existing Xbox / standard gamepad mapping preserved unchanged
+                            const lx = dz(rawAxes[0]);
+                            const ly = dz(rawAxes[1]);
+                            const rx = dz(rawAxes[2]);
+                            const ry = dz(rawAxes[3]);
                             if (lx !== 0 || ly !== 0 || rx !== 0 || ry !== 0) {
                                 gpYaw = lx;
                                 gpThr = Math.max(0, Math.min(1, 0.5 - ly * 0.5));
@@ -2891,11 +3249,18 @@
                     }
                 }
             }
+
             document.getElementById('lcd-gp').textContent = gpConnected
                 ? (gpIsRadio ? 'RADIO RC RDY' : 'GAMEPAD RDY')
                 : 'TOUCH / KB';
 
-            if (simConfig.activeDemo || !simConfig.matchStarted) return;
+            if (!simConfig.matchStarted) {
+                if (gpStickMovedToStart) {
+                    startMatch();
+                } else {
+                    return;
+                }
+            }
 
             const thrUp = keysPressed.has('KeyW');
             const thrDn = keysPressed.has('KeyS');
@@ -3103,7 +3468,7 @@
         }
 
         // =========================================================================
-        // 8. FULL-AREA HIDE RADIO TOGGLE, SETUP MODAL & UI EVENT WIRING
+        // 8. HIDE RADIO TOGGLE (NO BROWSER FULLSCREEN), SETUP MODAL & UI EVENTS
         // =========================================================================
         function setRadioVisibility(visible) {
             simConfig.radioVisible = visible;
@@ -3136,8 +3501,8 @@
         function setCameraMode(mode) {
             simConfig.cameraMode = mode;
             resetCameraOrbit();
-            const activeCls = 'px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-cyan-400/60 bg-cyan-500/25 text-cyan-200 transition shadow';
-            const idleCls = 'px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-slate-700 bg-slate-900/80 text-slate-300 hover:border-cyan-400 transition shadow';
+            const activeCls = 'hud-ctrl-btn px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-cyan-400/60 bg-cyan-500/25 text-cyan-200 transition shadow';
+            const idleCls = 'hud-ctrl-btn px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-slate-700 bg-slate-900/80 text-slate-300 hover:border-cyan-400 transition shadow';
             document.getElementById('btn-cam-los').className = mode === 'los' ? activeCls : idleCls;
             document.getElementById('btn-cam-chase').className = mode === 'chase' ? activeCls : idleCls;
             document.getElementById('btn-cam-fpv').className = mode === 'fpv' ? activeCls : idleCls;
@@ -3154,6 +3519,32 @@
             resetMatchPositions(true);
         }
 
+        const RATE_PRESETS = [
+            { label: 'SMOOTH', expo: 0.3 },
+            { label: 'NORMAL', expo: 0.6 },
+            { label: 'FAST', expo: 1.3 }
+        ];
+        let currentRateIdx = 1; // Default: NORMAL (60%)
+
+        function updateRatesButtonUI() {
+            const preset = RATE_PRESETS[currentRateIdx];
+            const btn = document.getElementById('btn-rates');
+            btn.textContent = `RATES: ${preset.label}`;
+            if (preset.label === 'SMOOTH') {
+                btn.className = 'hud-ctrl-btn px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-sky-500/50 bg-sky-500/20 text-sky-200 hover:bg-sky-500/30 transition shadow';
+            } else if (preset.label === 'NORMAL') {
+                btn.className = 'hud-ctrl-btn px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-purple-500/50 bg-purple-500/20 text-purple-200 hover:bg-purple-500/30 transition shadow';
+            } else {
+                btn.className = 'hud-ctrl-btn px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-rose-500/50 bg-rose-500/20 text-rose-200 hover:bg-rose-500/30 transition shadow';
+            }
+        }
+
+        document.getElementById('btn-rates').addEventListener('click', () => {
+            currentRateIdx = (currentRateIdx + 1) % RATE_PRESETS.length;
+            simConfig.controlExpo = RATE_PRESETS[currentRateIdx].expo;
+            updateRatesButtonUI();
+        });
+
         const draftRules = {
             mode: simConfig.mode,
             setDuration: simConfig.setDuration,
@@ -3163,8 +3554,7 @@
             role: simConfig.playerRole,
             rearm: simConfig.rearmRule,
             flight: simConfig.flightMode,
-            altHold: simConfig.altHoldEnabled,
-            expo: simConfig.controlExpo
+            altHold: simConfig.altHoldEnabled
         };
 
         function syncRulesModalButtons() {
@@ -3185,7 +3575,6 @@
             setGroup('rule-rearm', draftRules.rearm);
             setGroup('rule-flight', draftRules.flight);
             setGroup('rule-althold', draftRules.altHold ? 'on' : 'off');
-            setGroup('rule-expo', draftRules.expo);
         }
 
         document.querySelectorAll('[data-rule-mode]').forEach((b) => b.addEventListener('click', () => { draftRules.mode = b.getAttribute('data-rule-mode'); syncRulesModalButtons(); }));
@@ -3197,7 +3586,6 @@
         document.querySelectorAll('[data-rule-rearm]').forEach((b) => b.addEventListener('click', () => { draftRules.rearm = b.getAttribute('data-rule-rearm'); syncRulesModalButtons(); }));
         document.querySelectorAll('[data-rule-flight]').forEach((b) => b.addEventListener('click', () => { draftRules.flight = b.getAttribute('data-rule-flight'); syncRulesModalButtons(); }));
         document.querySelectorAll('[data-rule-althold]').forEach((b) => b.addEventListener('click', () => { draftRules.altHold = b.getAttribute('data-rule-althold') === 'on'; syncRulesModalButtons(); }));
-        document.querySelectorAll('[data-rule-expo]').forEach((b) => b.addEventListener('click', () => { draftRules.expo = Number(b.getAttribute('data-rule-expo')); syncRulesModalButtons(); }));
 
         document.getElementById('btn-open-rules').addEventListener('click', () => {
             draftRules.mode = simConfig.mode;
@@ -3209,7 +3597,6 @@
             draftRules.rearm = simConfig.rearmRule;
             draftRules.flight = simConfig.flightMode;
             draftRules.altHold = simConfig.altHoldEnabled;
-            draftRules.expo = simConfig.controlExpo;
             syncRulesModalButtons();
             document.getElementById('rules-drawer').classList.remove('hidden');
         });
@@ -3228,7 +3615,6 @@
             draftRules.rearm = 'midfield';
             draftRules.flight = 'angle';
             draftRules.altHold = true;
-            draftRules.expo = 0.6;
             syncRulesModalButtons();
         });
 
@@ -3242,7 +3628,6 @@
             simConfig.rearmRule = draftRules.rearm;
             simConfig.flightMode = draftRules.flight;
             simConfig.altHoldEnabled = draftRules.altHold;
-            simConfig.controlExpo = draftRules.expo;
 
             document.getElementById('btn-flight-mode').textContent = simConfig.flightMode.toUpperCase();
             document.getElementById('lcd-mode').textContent = simConfig.flightMode.toUpperCase();
@@ -3251,7 +3636,14 @@
             document.getElementById('rules-drawer').classList.add('hidden');
         });
 
-        document.getElementById('btn-start-match').addEventListener('click', startMatch);
+        document.getElementById('btn-start-match').addEventListener('click', () => {
+            if (simConfig.matchStarted && !simConfig.matchEnded) {
+                stopActiveDemo();
+                resetMatchPositions(true);
+            } else {
+                startMatch();
+            }
+        });
 
         document.getElementById('btn-cam-los').addEventListener('click', () => setCameraMode('los'));
         document.getElementById('btn-cam-chase').addEventListener('click', () => setCameraMode('chase'));
@@ -3274,8 +3666,28 @@
         document.getElementById('btn-audio').addEventListener('click', () => {
             initAudio();
             simConfig.audioEnabled = !simConfig.audioEnabled;
-            document.getElementById('btn-audio').textContent = simConfig.audioEnabled ? 'SFX: ON' : 'SFX: OFF';
+            const sfxBtn = document.getElementById('btn-audio');
+            sfxBtn.textContent = simConfig.audioEnabled ? 'SFX: ON' : 'SFX: OFF';
+            sfxBtn.className = simConfig.audioEnabled
+                ? 'hud-ctrl-btn px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-emerald-500/50 bg-emerald-500/20 text-emerald-200 hover:border-emerald-400 transition shadow'
+                : 'hud-ctrl-btn px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-slate-700 bg-slate-900/80 text-slate-400 hover:border-emerald-400 transition shadow';
         });
+
+        document.getElementById('btn-bgm').addEventListener('click', () => {
+            simConfig.bgmEnabled = !simConfig.bgmEnabled;
+            initAudio();
+            syncBgmAudio();
+            const bgmBtn = document.getElementById('btn-bgm');
+            bgmBtn.textContent = simConfig.bgmEnabled ? 'BGM: ON' : 'BGM: OFF';
+            bgmBtn.className = simConfig.bgmEnabled
+                ? 'hud-ctrl-btn px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-emerald-500/50 bg-emerald-500/20 text-emerald-200 hover:border-emerald-400 transition shadow'
+                : 'hud-ctrl-btn px-2 py-0.5 sm:py-1 rounded text-[9px] sm:text-[11px] font-mono-tech font-bold border border-slate-700 bg-slate-900/80 text-slate-400 hover:border-emerald-400 transition shadow';
+        });
+
+        // Start soft BGM automatically on first user gesture anywhere in the app if BGM is ON
+        window.addEventListener('pointerdown', () => {
+            initAudio();
+        }, { once: true });
 
         document.getElementById('btn-demo-menu').addEventListener('click', (e) => {
             e.stopPropagation();
@@ -3367,25 +3779,25 @@
 
             if (simConfig.matchEnded) {
                 badge.textContent = 'TIME UP';
-                badge.className = 'px-1.5 py-0.2 rounded bg-rose-500/20 border border-rose-400/50 text-rose-300 font-mono-tech font-bold';
+                badge.className = 'px-1.5 py-0.2 rounded bg-rose-500/20 border border-rose-400/50 text-rose-300 font-mono-tech font-bold shrink-0';
                 hint.textContent = 'Set concluded — click PLAY NEW SET or RESTART';
             } else if (!simConfig.matchStarted) {
                 badge.textContent = 'GROUNDED';
-                badge.className = 'px-1.5 py-0.2 rounded bg-amber-500/20 border border-amber-400/50 text-amber-300 font-mono-tech font-bold';
+                badge.className = 'px-1.5 py-0.2 rounded bg-amber-500/20 border border-amber-400/50 text-amber-300 font-mono-tech font-bold shrink-0';
                 hint.textContent = 'Move any stick or press START to launch';
             } else if (playerDrone.role !== 'striker') {
                 badge.textContent = `${playerDrone.role.toUpperCase()} ACTIVE`;
-                badge.className = 'px-1.5 py-0.2 rounded bg-sky-500/20 border border-sky-400/50 text-sky-300 font-mono-tech font-bold';
+                badge.className = 'px-1.5 py-0.2 rounded bg-sky-500/20 border border-sky-400/50 text-sky-300 font-mono-tech font-bold shrink-0';
                 hint.textContent = `Supporting ${simConfig.playerTeam.toUpperCase()} Striker`;
             } else if (playerDrone.strikerArmed || simConfig.rearmRule === 'continuous') {
                 badge.textContent = 'STRIKER ARMED';
-                badge.className = 'px-1.5 py-0.2 rounded bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-mono-tech font-bold';
+                badge.className = 'px-1.5 py-0.2 rounded bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-mono-tech font-bold shrink-0';
                 hint.textContent = simConfig.mode === 'drill'
                     ? `60s Drill: Beat AI Keeper & pass through ${farGoalColor}`
                     : `Pass front-to-back through ${farGoalColor}`;
             } else {
                 badge.textContent = 'RE-ARM AT MIDFIELD';
-                badge.className = 'px-1.5 py-0.2 rounded bg-amber-500/20 border border-amber-400/50 text-amber-300 font-mono-tech font-bold';
+                badge.className = 'px-1.5 py-0.2 rounded bg-amber-500/20 border border-amber-400/50 text-amber-300 font-mono-tech font-bold shrink-0';
                 hint.textContent = 'Cross midfield (Z = 0m) to re-arm Striker';
             }
         }
@@ -3403,10 +3815,6 @@
         window.addEventListener('resize', handleResize);
         document.addEventListener('fullscreenchange', handleResize);
         document.addEventListener('webkitfullscreenchange', handleResize);
-
-        buildRoster();
-        setCameraMode('chase');
-        handleResize();
 
         let lastFrameTime = performance.now();
         let simElapsedSec = 0;
@@ -3427,7 +3835,14 @@
             renderer.render(scene, camera);
         }
 
-        requestAnimationFrame(animate);
+        window.onload = function () {
+            buildRoster();
+            setCameraMode('chase');
+            updateRatesButtonUI();
+            handleResize();
+            lastFrameTime = performance.now();
+            requestAnimationFrame(animate);
+        };
     </script>
 </body>
 </html>
