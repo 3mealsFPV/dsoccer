@@ -1,0 +1,5 @@
+# Allow all search engines (Google, Bing, etc.) to crawl and index the simulator
+User-agent: *
+Allow: /
+
+Sitemap: https://3mealsfpv.github.io/dsoccer/sitemap.xml
