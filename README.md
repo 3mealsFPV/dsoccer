@@ -1,27 +1,63 @@
-# Class 20 Drone Soccer — 3D Simulator
+# Class 20 Drone Soccer 3D Simulator | 3mealsFPV
 
-An interactive 3D **Class 20 Drone Soccer** web simulator built through **vibe-coding** and based on **FIDA** (Federation of International Drone Soccer Association) Class 20 rules.
+[![Play Live Simulator](https://img.shields.io/badge/PLAY%20LIVE-3D%20Simulator-22d3ee?style=for-the-badge&logo=googlechrome&logoColor=090c10)](https://3mealsfpv.github.io/dsoccer/)
+[![FIDA Rules](https://img.shields.io/badge/Rules-FIDA%20Class%2020-f43f5e?style=for-the-badge)](https://3mealsfpv.github.io/dsoccer/)
+[![RC Radio Support](https://img.shields.io/badge/USB%20HID-RadioMaster%20%2F%20EdgeTX-fbbf24?style=for-the-badge)](https://3mealsfpv.github.io/dsoccer/)
 
-## Live Demo
+A **free, browser-based 3D Class 20 Drone Soccer simulator** built around official **FIDA indoor drone soccer rules**. Practice flying 20cm spherical drone soccer balls inside a true-scale **4.0m × 8.0m × 3.0m netted indoor arena** directly in your desktop or mobile browser—no installation required.
 
-Play directly in your browser via GitHub Pages:
-https://3mealsfpv.github.io/dsoccer/
+👉 **Play Now:** **[https://3mealsfpv.github.io/dsoccer/](https://3mealsfpv.github.io/dsoccer/)**
 
-## About This Project
+---
 
-This simulator was crafted through **vibe-coding**—iterating rapidly with AI assistance on flight feel, 3D visuals, camera modes, and match logic in a single self-contained HTML file (`index.html`).
+## Key Features
 
-Core gameplay mechanics follow **FIDA Class 20** rules:
-- **Arena & Goals**: `4.0m × 8.0m × 3.0m` netted enclosure with `1.80m`-high circular goal rings (`30cm` inner diameter / `50cm` outer diameter).
-- **Scoring & Penalties**: Complete front-to-back pass-through awards points; partial pass-through reversals or reverse/wrong-way entries incur penalties deducted via `Math.max(0, rawGoals - Math.round(0.8 * penalties))`.
-- **Modes & Roles**: Play `3v3`, `60s Drill`, or `Training` as a **Striker**, **Defender**, or **Keeper**, and switch team colors (**Red** / **Blue**) without changing camera perspective.
+- **Official FIDA Class 20 Arena & Physics:**
+  - True-scale **4.0m × 8.0m × 3.0m** netted indoor court with **30cm inner / 50cm outer** suspended circular goals mounted at **1.80m** altitude.
+  - **Midfield Re-Arm Rule & Strict Center Goal/Penalty Detection:** Strikers must cross midfield (`Z = 0m`) to re-arm after scoring. Clean center-core pass-throughs award `+1` point, while outer-ring knocks bounce physically without false triggers. Partial pass reversals, opposite-direction Striker entries, and Defender/Keeper own-goal back-entries incur penalties.
+- **Multiple Game Modes:**
+  - **3v3 Match:** Full 6-drone match where you can play as **Striker**, **Defender**, or **Keeper** on the Red or Blue team.
+  - **60s Drill:** Beat an active AI Keeper and score as many goals as possible in 60 seconds.
+  - **Solo Training:** Open arena flight and goal-passing practice with built-in 5-step stick and goal pass-through demonstrations.
+- **3-Tier AI Pilot Difficulty (`Rookie`, `Normal`, `Pro`):**
+  - Intelligent Striker, Defender, and Keeper AI with natural hover drift/swing, predictive goal-lane interception, and adaptive attack strategies.
+- **USB RC Radio Transmitter, Gamepad, Keyboard & Touch Controls:**
+  - **USB HID RC Radio Support:** Plug-and-play Mode 2 support for **RadioMaster T8L**, **TX16S**, **Zorro**, **Boxer**, **Pocket**, **EdgeTX**, **OpenTX**, and **ELRS** USB joysticks.
+  - **Xbox / Standard Gamepads**, **Desktop Keyboard**, and **Mode 2 Virtual Touchscreen Gimbals** (with full-screen landscape HUD and **Hide Radio** OSD mode for phones/tablets).
+  - Move any stick (or press **START**) to launch immediately from the pre-start grid.
+- **Live Flight & Camera Tuning:**
+  - Switch mid-flight between **Chase**, **LOS Fixed**, and **+18° FPV Cam** views.
+  - Toggle **Angle (Self-Level)** or **Acro (Rate)** flight modes, **PID Altitude-Hold**, slow-motion (`1.0x`, `0.5x`, `0.25x`), and live stick **Rates** (`Smooth`, `Normal`, `Fast`).
+  - Procedural Web Audio motor/collision SFX and chill-electronic background music (**BGM**).
 
-## Controls
+---
 
-- **Start / Reset**: Click **START** (or press `Space` / `Enter`) to spin up drones and start the countdown timer.
-- **Mode 2 Sticks & Keyboard**:
-  - **Throttle**: Left stick vertical / `W` & `S`
-  - **Yaw**: Left stick horizontal / `A` & `D`
-  - **Pitch**: Right stick vertical / `ArrowUp` & `ArrowDown`
-  - **Roll**: Right stick horizontal / `ArrowRight` & `ArrowLeft`
-- **Camera**: Switch between **Chase**, **LOS**, and **FPV** views; drag with one finger/mouse to orbit and pinch or scroll to zoom.
+## Controls (Mode 2)
+
+| Control Axis | Virtual Touchscreen | Desktop Keyboard | RC Radio (USB HID) |
+| :--- | :--- | :--- | :--- |
+| **Throttle** (Climb / Descend) | Left Gimbal (Up / Down) | `W` / `S` | Channel 4 (`axes[3]`) |
+| **Yaw** (Rotate Left / Right) | Left Gimbal (Left / Right) | `A` / `D` | Channel 3 (`axes[2]`) |
+| **Pitch** (Forward / Backward) | Right Gimbal (Up / Down) | `↑` / `↓` Arrow Keys | Channel 2 (`axes[1]`) |
+| **Roll** (Bank Left / Right) | Right Gimbal (Left / Right) | `←` / `→` Arrow Keys | Channel 1 (`axes[0]`) |
+| **Quick Reset** | `RESET` Button | `R` | — |
+
+---
+
+## Repository Structure
+
+```text
+dsoccer/
+├── index.html       # Complete self-contained 3D WebGL Drone Soccer Simulator
+├── robots.txt       # Search engine crawler rules
+├── sitemap.xml      # XML sitemap for Google Search Console indexing
+└── README.md        # Project overview, rules, and controls
+```
+
+---
+
+## Copyright & Author
+
+Created by **3mealsFPV** — [GitHub Profile](https://github.com/3mealsFPV) | [Live Simulator](https://3mealsfpv.github.io/dsoccer/)
+
+&copy; 2026 **3mealsFPV**. All rights reserved.
