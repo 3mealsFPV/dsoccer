@@ -1,9 +1,95 @@
 <!DOCTYPE html>
+<!-- Copyright (c) 2026 3mealsFPV. All rights reserved. -->
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Class 20 Drone Soccer 3D Simulator</title>
+    <title>Class 20 Drone Soccer 3D Simulator | FIDA Rules &amp; RC Radio Support</title>
+
+    <!-- SEO & Copyright Meta Tags -->
+    <meta name="description" content="Free browser-based 3D Class 20 Drone Soccer simulator following FIDA rules. Features a 4m x 8m netted arena, midfield re-arm logic, Striker/Defender/Keeper AI, and USB RC radio transmitter support.">
+    <meta name="keywords" content="drone soccer simulator, class 20 drone soccer, FIDA drone soccer, FPV drone soccer game, 3mealsfpv, drone soccer training">
+    <meta name="author" content="3mealsFPV">
+    <meta name="copyright" content="Copyright © 2026 3mealsFPV. All rights reserved.">
+    <meta name="application-name" content="Class 20 Drone Soccer 3D Simulator">
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+    <meta name="theme-color" content="#090c10">
+
+    <!-- Canonical URL -->
+    <link rel="canonical" href="https://3mealsfpv.github.io/dsoccer/">
+
+    <!-- Inline SVG Favicon for Browser Tabs & Mobile Search Results -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23090c10'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%2322d3ee' stroke-width='5'/%3E%3Ccircle cx='32' cy='32' r='11' fill='none' stroke='%23f43f5e' stroke-width='3' stroke-dasharray='6 4'/%3E%3Ccircle cx='32' cy='32' r='4' fill='%23fbbf24'/%3E%3C/svg%3E">
+
+    <!-- Open Graph / Social Sharing Meta Tags -->
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="en_US">
+    <meta property="og:site_name" content="3mealsFPV">
+    <meta property="og:url" content="https://3mealsfpv.github.io/dsoccer/">
+    <meta property="og:title" content="Class 20 Drone Soccer 3D Simulator | FIDA Rules &amp; RC Radio Support">
+    <meta property="og:description" content="Free browser-based 3D Class 20 Drone Soccer simulator following FIDA rules. Features a 4m x 8m netted arena, midfield re-arm logic, Striker/Defender/Keeper AI, and USB RC radio transmitter support.">
+    <!-- Add a 1200x630 screenshot named og-drone-soccer-simulator.jpg to your repo root -->
+    <meta property="og:image" content="https://3mealsfpv.github.io/dsoccer/og-drone-soccer-simulator.jpg">
+    <meta property="og:image:alt" content="3D Class 20 Drone Soccer Simulator arena with Mode 2 virtual radio controller by 3mealsFPV">
+
+    <!-- Twitter Card Meta Tags -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Class 20 Drone Soccer 3D Simulator | FIDA Rules &amp; RC Radio Support">
+    <meta name="twitter:description" content="Free browser-based 3D Class 20 Drone Soccer simulator following FIDA rules. Features a 4m x 8m netted arena, midfield re-arm logic, Striker/Defender/Keeper AI, and USB RC radio transmitter support.">
+    <meta name="twitter:image" content="https://3mealsfpv.github.io/dsoccer/og-drone-soccer-simulator.jpg">
+
+    <!-- JSON-LD Structured Data for Google Search Rich Indexing -->
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": ["WebApplication", "VideoGame"],
+        "name": "Class 20 Drone Soccer 3D Simulator",
+        "alternateName": "FIDA Class 20 Drone Soccer Browser Simulator",
+        "url": "https://3mealsfpv.github.io/dsoccer/",
+        "sameAs": "https://github.com/3mealsFPV/dsoccer",
+        "image": "https://3mealsfpv.github.io/dsoccer/og-drone-soccer-simulator.jpg",
+        "description": "Free browser-based 3D Class 20 Drone Soccer simulator following FIDA rules. Features a 4m x 8m x 3m netted arena, 30cm/50cm goals at 1.80m, midfield re-arm logic, Striker/Defender/Keeper AI, and USB RC radio transmitter support.",
+        "applicationCategory": "GameApplication",
+        "operatingSystem": "Web Browser (Desktop, iOS, Android)",
+        "genre": ["Sports", "Simulation", "FPV Drone"],
+        "playMode": ["SinglePlayer"],
+        "numberOfPlayers": {
+            "@type": "QuantitativeValue",
+            "minValue": 1,
+            "maxValue": 1
+        },
+        "offers": {
+            "@type": "Offer",
+            "price": "0",
+            "priceCurrency": "USD",
+            "availability": "https://schema.org/InStock"
+        },
+        "author": {
+            "@type": "Organization",
+            "name": "3mealsFPV",
+            "url": "https://github.com/3mealsFPV"
+        },
+        "publisher": {
+            "@type": "Organization",
+            "name": "3mealsFPV",
+            "url": "https://github.com/3mealsFPV"
+        },
+        "copyrightHolder": {
+            "@type": "Organization",
+            "name": "3mealsFPV"
+        },
+        "copyrightYear": 2026,
+        "featureList": [
+            "Official FIDA Class 20 Drone Soccer 4m x 8m x 3m netted indoor arena",
+            "3v3 Match, 60s Drill, and Solo Training game modes",
+            "Midfield re-arm rule and strict center-core goal and penalty detection",
+            "Striker, Defender, and Keeper AI with Rookie, Normal, and Pro skill levels",
+            "Chase, LOS Fixed, and +18 degree FPV camera views",
+            "Mode 2 virtual touchscreen gimbals, keyboard, Xbox gamepad, and USB RC radio transmitter support (RadioMaster T8L / EdgeTX / OpenTX)"
+        ]
+    }
+    </script>
+
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
@@ -519,6 +605,11 @@
                 <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
                     <button type="button" id="btn-reset-rules-defaults" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-mono-tech font-bold text-xs text-slate-300">RESET DEFAULTS</button>
                     <button type="button" id="btn-apply-rules" class="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-mono-tech font-extrabold text-xs shadow-lg">APPLY &amp; RESTART SET</button>
+                </div>
+
+                <!-- COPYRIGHT NOTICE -->
+                <div class="text-center text-[10px] font-mono-tech text-slate-500 pt-2 border-t border-slate-800/80">
+                    &copy; 2026 3mealsFPV. All rights reserved.
                 </div>
             </div>
         </div>
@@ -3222,16 +3313,16 @@
 
                         const dz = (v) => (Math.abs(v) < 0.10 ? 0 : v);
                         if (gpIsRadio) {
-                            // Fixed Radio Controller (e.g., RadioMaster T8L) Mode 2 USB HID channel mapping:
-                            // axes[0] -> Roll, axes[1] -> Pitch, axes[2] -> Yaw, axes[3] -> Throttle
+                            // Fixed Radio Controller (e.g., RadioMaster T8L / EdgeTX) Mode 2 USB HID channel mapping:
+                            // axes[0] -> Roll, axes[1] -> Pitch, axes[2] -> Throttle, axes[3] -> Yaw
                             const a0 = dz(rawAxes[0]);
                             const a1 = dz(rawAxes[1]);
                             const a2 = dz(rawAxes[2]);
                             const a3 = dz(rawAxes[3]);
                             gpRoll = a0;
                             gpPitch = a1;
-                            gpYaw = a2;
-                            gpThr = Math.max(0, Math.min(1, 0.5 + a3 * 0.5));
+                            gpThr = Math.max(0, Math.min(1, 0.5 + a2 * 0.5));
+                            gpYaw = a3;
                         } else {
                             // Existing Xbox / standard gamepad mapping preserved unchanged
                             const lx = dz(rawAxes[0]);
@@ -3844,5 +3935,25 @@
             requestAnimationFrame(animate);
         };
     </script>
+
+    <!-- Visually Hidden Semantic Summary for Search Engine Crawlers (Zero UI Impact) -->
+    <section class="sr-only" aria-label="About Class 20 Drone Soccer 3D Simulator">
+        <h1>Class 20 Drone Soccer 3D Simulator by 3mealsFPV</h1>
+        <p>Play a free browser-based 3D Class 20 Drone Soccer simulator built around FIDA indoor rules. Fly 20cm spherical drone soccer balls inside a 4.0m by 8.0m by 3.0m netted arena with suspended circular goals at 1.80m altitude.</p>
+        <h2>Game Modes &amp; Rules</h2>
+        <p>Compete in 3v3 matches as Striker, Defender, or Keeper, test your scoring speed in the 60s Drill against an AI Keeper, or practice maneuvers in solo Training mode. Includes official midfield re-arm logic, strict center goal and penalty detection, and Rookie, Normal, and Pro AI skill tiers.</p>
+        <h2>Controller &amp; Camera Support</h2>
+        <p>Supports Mode 2 virtual touchscreen gimbals, desktop keyboard (W/S/A/D and Arrow keys), Xbox gamepads, and USB HID RC radio transmitters such as RadioMaster T8L, EdgeTX, and OpenTX controllers. Switch live between Chase, LOS Fixed, and +18 degree FPV cameras, Angle or Acro flight modes, and Smooth, Normal, or Fast stick rates.</p>
+        <p>&copy; 2026 3mealsFPV. All rights reserved.</p>
+    </section>
+
+    <!-- Fallback Content if JavaScript is Disabled -->
+    <noscript>
+        <div style="position:fixed;inset:0;z-index:9999;background:#090c10;color:#e2e8f0;padding:2rem;font-family:sans-serif;overflow:auto;">
+            <h1 style="color:#22d3ee;margin-bottom:0.5rem;">Class 20 Drone Soccer 3D Simulator | 3mealsFPV</h1>
+            <p>This free browser-based 3D Class 20 Drone Soccer simulator requires JavaScript and WebGL to run. Enable JavaScript to fly inside the 4m x 8m netted FIDA arena with Striker/Defender/Keeper AI and USB RC radio transmitter support.</p>
+            <p style="margin-top:1rem;color:#94a3b8;font-size:0.875rem;">&copy; 2026 3mealsFPV. All rights reserved.</p>
+        </div>
+    </noscript>
 </body>
 </html>
