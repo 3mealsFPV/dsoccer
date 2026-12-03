@@ -958,15 +958,16 @@
             if (bgmSchedulerId !== null) return;
 
             bgmNextStepTime = audioCtx.currentTime + 0.06;
+            // Relaxed 60ms interval with 160ms lookahead keeps sample-accurate timing with fewer main-thread wakeups
             bgmSchedulerId = setInterval(() => {
                 if (!audioCtx || !simConfig.bgmEnabled) return;
                 if (audioCtx.state === 'suspended') return;
-                while (bgmNextStepTime < audioCtx.currentTime + 0.12) {
+                while (bgmNextStepTime < audioCtx.currentTime + 0.16) {
                     scheduleBgmStep(bgmStepIndex, bgmNextStepTime);
                     bgmNextStepTime += BGM_STEP_SEC;
                     bgmStepIndex = (bgmStepIndex + 1) % 64;
                 }
-            }, 25);
+            }, 60);
         }
 
         function stopBgmLoop() {
@@ -1035,8 +1036,14 @@
             motorGain.gain.setTargetAtTime(0.018 + avgThrottle * 0.028, audioCtx.currentTime, 0.05);
         }
 
+        let lastBumpSoundMs = 0;
+
         function playBumpSound(intensity = 1.0) {
-            if (!audioCtx || !simConfig.audioEnabled) return;
+            if (!audioCtx || !simConfig.audioEnabled || intensity < 0.22) return;
+            // Debounce rapid multi-frame keeper/rim contact to prevent Web Audio node churn & iPadOS stutter
+            const nowMs = performance.now();
+            if (nowMs - lastBumpSoundMs < 95) return;
+            lastBumpSoundMs = nowMs;
             try {
                 const osc = audioCtx.createOscillator();
                 const gain = audioCtx.createGain();
@@ -1108,10 +1115,14 @@
         const camera = new THREE.PerspectiveCamera(54, 16 / 9, 0.08, 120);
         camera.position.set(0, 1.35, -4.3);
 
+        // Detect iOS/iPadOS WebKit (including Chrome on iPadOS) to avoid Retina fragment & soft-shadow bottlenecks
+        const isIOSOrIPadOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+            (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
         const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isIOSOrIPadOS ? 1.5 : 2));
         renderer.shadowMap.enabled = true;
-        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.shadowMap.type = isIOSOrIPadOS ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
         renderer.toneMappingExposure = 1.15;
         canvasMount.appendChild(renderer.domElement);
@@ -1123,8 +1134,8 @@
         const dirLight = new THREE.DirectionalLight(0xffffff, 1.25);
         dirLight.position.set(3.5, 6.5, -2.5);
         dirLight.castShadow = true;
-        dirLight.shadow.mapSize.width = 1024;
-        dirLight.shadow.mapSize.height = 1024;
+        dirLight.shadow.mapSize.width = isIOSOrIPadOS ? 512 : 1024;
+        dirLight.shadow.mapSize.height = isIOSOrIPadOS ? 512 : 1024;
         dirLight.shadow.camera.near = 0.5;
         dirLight.shadow.camera.far = 22;
         const dCam = 5.5;
@@ -1331,7 +1342,7 @@
             });
 
             const torusMajorR = (ARENA.goalInnerR + ARENA.goalOuterR) * 0.5;
-            const goalGeo = new THREE.TorusGeometry(torusMajorR, ARENA.goalTubeR, 18, 42);
+            const goalGeo = new THREE.TorusGeometry(torusMajorR, ARENA.goalTubeR, 14, 34);
             const cableLen = Math.max(0.2, ARENA.height - (ARENA.goalY + ARENA.goalOuterR));
             const cableGeo = new THREE.CylinderGeometry(0.008, 0.008, cableLen, 8);
             const cableMat = new THREE.MeshBasicMaterial({ color: 0x94a3b8 });
@@ -1348,15 +1359,16 @@
                     metalness: 0.45
                 });
                 const ringMesh = new THREE.Mesh(goalGeo, gMat);
-                ringMesh.castShadow = true;
+                ringMesh.castShadow = !isIOSOrIPadOS;
                 gGroup.add(ringMesh);
 
-                const guideGeo = new THREE.RingGeometry(ARENA.goalInnerR - 0.012, ARENA.goalInnerR, 36);
+                const guideGeo = new THREE.RingGeometry(ARENA.goalInnerR - 0.012, ARENA.goalInnerR, 28);
                 const guideMat = new THREE.MeshBasicMaterial({
                     color: colorHex,
                     transparent: true,
                     opacity: 0.35,
-                    side: THREE.DoubleSide
+                    side: THREE.DoubleSide,
+                    depthWrite: false
                 });
                 const guideMesh = new THREE.Mesh(guideGeo, guideMat);
                 gGroup.add(guideMesh);
@@ -3104,30 +3116,53 @@
         const gimbalRightEl = document.getElementById('gimbal-right');
         const osdPipLeftEl = document.getElementById('osd-pip-left');
         const osdPipRightEl = document.getElementById('osd-pip-right');
+        const telThrEl = document.getElementById('tel-thr');
+        const telYawEl = document.getElementById('tel-yaw');
+        const telPitEl = document.getElementById('tel-pit');
+        const telRolEl = document.getElementById('tel-rol');
+        const lcdGpEl = document.getElementById('lcd-gp');
 
-        function updateGimbalVisuals() {
-            const maxOffset = (gimbalLeftEl.clientWidth || 120) * 0.34;
-            const lx = controlState.yaw * maxOffset;
-            const ly = -((controlState.throttle - 0.5) * 2.0) * maxOffset;
-            stickLeftEl.style.transform = `translate(${lx.toFixed(1)}px, ${ly.toFixed(1)}px)`;
+        let _lastGimbalKey = '';
+        let _cachedGimbalMaxOffset = 40.8;
 
-            const rx = controlState.roll * maxOffset;
-            const ry = -controlState.pitch * maxOffset;
-            stickRightEl.style.transform = `translate(${rx.toFixed(1)}px, ${ry.toFixed(1)}px)`;
+        function refreshGimbalMetrics() {
+            _cachedGimbalMaxOffset = (gimbalLeftEl.clientWidth || 120) * 0.34;
+            _lastGimbalKey = '';
+        }
 
-            const osdMax = 30;
-            const olx = controlState.yaw * osdMax;
-            const oly = -((controlState.throttle - 0.5) * 2.0) * osdMax;
-            osdPipLeftEl.style.transform = `translate(${olx.toFixed(1)}px, ${oly.toFixed(1)}px)`;
+        function updateGimbalVisuals(force = false) {
+            const tPct = Math.round(controlState.throttle * 100);
+            const yPct = Math.round(controlState.yaw * 100);
+            const pPct = Math.round(controlState.pitch * 100);
+            const rPct = Math.round(controlState.roll * 100);
+            const key = `${tPct}|${yPct}|${pPct}|${rPct}`;
+            if (!force && key === _lastGimbalKey) return;
+            _lastGimbalKey = key;
 
-            const orx = controlState.roll * osdMax;
-            const ory = -controlState.pitch * osdMax;
-            osdPipRightEl.style.transform = `translate(${orx.toFixed(1)}px, ${ory.toFixed(1)}px)`;
+            const maxOffset = _cachedGimbalMaxOffset;
+            if (simConfig.radioVisible) {
+                const lx = controlState.yaw * maxOffset;
+                const ly = -((controlState.throttle - 0.5) * 2.0) * maxOffset;
+                stickLeftEl.style.transform = `translate3d(${lx.toFixed(1)}px, ${ly.toFixed(1)}px, 0)`;
 
-            document.getElementById('tel-thr').textContent = `${Math.round(controlState.throttle * 100)}%`;
-            document.getElementById('tel-yaw').textContent = `${Math.round(controlState.yaw * 100)}%`;
-            document.getElementById('tel-pit').textContent = `${Math.round(controlState.pitch * 100)}%`;
-            document.getElementById('tel-rol').textContent = `${Math.round(controlState.roll * 100)}%`;
+                const rx = controlState.roll * maxOffset;
+                const ry = -controlState.pitch * maxOffset;
+                stickRightEl.style.transform = `translate3d(${rx.toFixed(1)}px, ${ry.toFixed(1)}px, 0)`;
+            } else {
+                const osdMax = 30;
+                const olx = controlState.yaw * osdMax;
+                const oly = -((controlState.throttle - 0.5) * 2.0) * osdMax;
+                osdPipLeftEl.style.transform = `translate3d(${olx.toFixed(1)}px, ${oly.toFixed(1)}px, 0)`;
+
+                const orx = controlState.roll * osdMax;
+                const ory = -controlState.pitch * osdMax;
+                osdPipRightEl.style.transform = `translate3d(${orx.toFixed(1)}px, ${ory.toFixed(1)}px, 0)`;
+            }
+
+            telThrEl.textContent = `${tPct}%`;
+            telYawEl.textContent = `${yPct}%`;
+            telPitEl.textContent = `${pPct}%`;
+            telRolEl.textContent = `${rPct}%`;
         }
 
         let activeLeftPointer = null;
@@ -3340,10 +3375,12 @@
                     }
                 }
             }
-
-            document.getElementById('lcd-gp').textContent = gpConnected
+            const gpLabel = gpConnected
                 ? (gpIsRadio ? 'RADIO RC RDY' : 'GAMEPAD RDY')
                 : 'TOUCH / KB';
+            if (lcdGpEl.textContent !== gpLabel) {
+                lcdGpEl.textContent = gpLabel;
+            }
 
             if (!simConfig.matchStarted) {
                 if (gpStickMovedToStart) {
@@ -3497,46 +3534,52 @@
 
         canvasMount.addEventListener('wheel', (e) => {
             e.preventDefault();
-            const factor = e.deltaY > 0 ? 0.92 : 1.08;
+            const factor = e.deltaY < 0 ? 1.08 : 0.92;
             setCameraZoom(cameraZoom * factor);
         }, { passive: false });
 
+        const fpvOverlayEl = document.getElementById('fpv-crosshair');
+        const fpvHorizonEl = document.getElementById('fpv-horizon-line');
+        const _camTargetPos = new THREE.Vector3();
+        const _camLookTarget = new THREE.Vector3();
+
         function updateCamera(dt) {
-            const fpvOverlay = document.getElementById('fpv-crosshair');
             const targetFov = Math.max(24, Math.min(82, 54 / cameraZoom));
-            camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 12);
-            camera.updateProjectionMatrix();
+            if (Math.abs(targetFov - camera.fov) > 0.02) {
+                camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 12);
+                camera.updateProjectionMatrix();
+            }
 
             if (simConfig.cameraMode === 'los') {
-                fpvOverlay.classList.add('hidden');
+                if (!fpvOverlayEl.classList.contains('hidden')) fpvOverlayEl.classList.add('hidden');
                 const baseRadius = 5.6;
-                const targetPos = new THREE.Vector3(
+                _camTargetPos.set(
                     Math.sin(camOrbitYaw) * baseRadius,
                     ARENA.goalY + Math.sin(camOrbitPitch) * 2.4,
                     -Math.cos(camOrbitYaw) * baseRadius
                 );
-                camera.position.lerp(targetPos, Math.min(1, dt * 10));
+                camera.position.lerp(_camTargetPos, Math.min(1, dt * 10));
                 camera.lookAt(0, ARENA.goalY, 0);
             } else if (simConfig.cameraMode === 'chase') {
-                fpvOverlay.classList.add('hidden');
+                if (!fpvOverlayEl.classList.contains('hidden')) fpvOverlayEl.classList.add('hidden');
                 const basis = getHorizontalBasis(playerDrone.yaw);
                 const dist = 1.65 / Math.sqrt(cameraZoom);
                 const orbitYaw = playerDrone.yaw + camOrbitYaw;
                 const dirX = Math.sin(orbitYaw);
                 const dirZ = Math.cos(orbitYaw);
-                const desiredPos = new THREE.Vector3(
+                _camTargetPos.set(
                     playerDrone.position.x - dirX * dist,
                     playerDrone.position.y + 0.55 + camOrbitPitch * 1.1,
                     playerDrone.position.z - dirZ * dist
                 );
-                camera.position.lerp(desiredPos, Math.min(1, dt * 8.5));
+                camera.position.lerp(_camTargetPos, Math.min(1, dt * 8.5));
                 camera.lookAt(
                     playerDrone.position.x + basis.fx * 0.7,
                     playerDrone.position.y + 0.25,
                     playerDrone.position.z + basis.fz * 0.7
                 );
             } else {
-                fpvOverlay.classList.remove('hidden');
+                if (fpvOverlayEl.classList.contains('hidden')) fpvOverlayEl.classList.remove('hidden');
                 const basis = getHorizontalBasis(playerDrone.yaw + camOrbitYaw);
                 camera.position.set(
                     playerDrone.position.x + basis.fx * 0.06,
@@ -3544,17 +3587,16 @@
                     playerDrone.position.z + basis.fz * 0.06
                 );
                 const upTilt = THREE.MathUtils.degToRad(18) + camOrbitPitch * 0.65;
-                const lookTarget = new THREE.Vector3(
+                _camLookTarget.set(
                     camera.position.x + basis.fx * 3.0,
                     camera.position.y + Math.sin(upTilt) * 3.0,
                     camera.position.z + basis.fz * 3.0
                 );
-                camera.lookAt(lookTarget);
+                camera.lookAt(_camLookTarget);
 
-                const horizonEl = document.getElementById('fpv-horizon-line');
                 const rollDeg = THREE.MathUtils.radToDeg(playerDrone.rollAngle);
                 const pitchPx = THREE.MathUtils.radToDeg(playerDrone.pitchAngle) * 1.4;
-                horizonEl.style.transform = `translateY(${pitchPx.toFixed(1)}px) rotate(${rollDeg.toFixed(1)}deg)`;
+                fpvHorizonEl.style.transform = `translate3d(0, ${pitchPx.toFixed(1)}px, 0) rotate(${rollDeg.toFixed(1)}deg)`;
             }
         }
 
@@ -3824,72 +3866,138 @@
 
         document.getElementById('btn-play-again').addEventListener('click', () => resetMatchPositions(true));
 
+        // Cached HUD DOM nodes & previous values to prevent per-frame WebKit backdrop-blur repaints
+        const hudEls = {
+            scoreRed: document.getElementById('score-red'),
+            scoreBlue: document.getElementById('score-blue'),
+            penRed: document.getElementById('pen-red'),
+            penBlue: document.getElementById('pen-blue'),
+            matchClock: document.getElementById('match-clock'),
+            clockLabel: document.getElementById('clock-label'),
+            telAlt: document.getElementById('tel-alt'),
+            barM1: document.getElementById('bar-m1'),
+            barM2: document.getElementById('bar-m2'),
+            barM3: document.getElementById('bar-m3'),
+            barM4: document.getElementById('bar-m4'),
+            strikerBadge: document.getElementById('striker-badge'),
+            strikerHint: document.getElementById('striker-hint')
+        };
+        const hudCache = {
+            scoreRed: null,
+            scoreBlue: null,
+            penRed: null,
+            penBlue: null,
+            clockText: null,
+            clockLabel: null,
+            altText: null,
+            m1: null,
+            m2: null,
+            m3: null,
+            m4: null,
+            badgeKey: null
+        };
+
         function updateHUD() {
             recomputeTeamScores();
-            document.getElementById('score-red').textContent = simConfig.scoreRed;
-            document.getElementById('score-blue').textContent = simConfig.scoreBlue;
-            document.getElementById('pen-red').textContent = `PEN: ${simConfig.penaltiesRed}`;
-            document.getElementById('pen-blue').textContent = `PEN: ${simConfig.penaltiesBlue}`;
+            if (hudCache.scoreRed !== simConfig.scoreRed) {
+                hudCache.scoreRed = simConfig.scoreRed;
+                hudEls.scoreRed.textContent = simConfig.scoreRed;
+            }
+            if (hudCache.scoreBlue !== simConfig.scoreBlue) {
+                hudCache.scoreBlue = simConfig.scoreBlue;
+                hudEls.scoreBlue.textContent = simConfig.scoreBlue;
+            }
+            if (hudCache.penRed !== simConfig.penaltiesRed) {
+                hudCache.penRed = simConfig.penaltiesRed;
+                hudEls.penRed.textContent = `PEN: ${simConfig.penaltiesRed}`;
+            }
+            if (hudCache.penBlue !== simConfig.penaltiesBlue) {
+                hudCache.penBlue = simConfig.penaltiesBlue;
+                hudEls.penBlue.textContent = `PEN: ${simConfig.penaltiesBlue}`;
+            }
 
             const displaySec = simConfig.mode === 'drill'
                 ? Math.ceil(simConfig.timeRemaining)
                 : (simConfig.setDuration > 0 ? Math.ceil(simConfig.timeRemaining) : null);
 
+            let clockText = 'FREE';
+            let clockLabel = 'NO LIMIT';
             if (simConfig.matchEnded) {
-                document.getElementById('match-clock').textContent = '00:00';
-                document.getElementById('clock-label').textContent = 'FINAL';
+                clockText = '00:00';
+                clockLabel = 'FINAL';
             } else if (!simConfig.matchStarted) {
-                if (displaySec === null) {
-                    document.getElementById('match-clock').textContent = 'FREE';
-                } else {
+                if (displaySec !== null) {
                     const mins = Math.floor(displaySec / 60);
                     const secs = displaySec % 60;
-                    document.getElementById('match-clock').textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+                    clockText = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
                 }
-                document.getElementById('clock-label').textContent = 'PAUSED';
-            } else if (displaySec === null) {
-                document.getElementById('match-clock').textContent = 'FREE';
-                document.getElementById('clock-label').textContent = 'NO LIMIT';
-            } else {
+                clockLabel = 'PAUSED';
+            } else if (displaySec !== null) {
                 const mins = Math.floor(displaySec / 60);
                 const secs = displaySec % 60;
-                document.getElementById('match-clock').textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-                document.getElementById('clock-label').textContent = simConfig.mode === 'drill' ? '60s DRILL' : 'TIME';
+                clockText = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+                clockLabel = simConfig.mode === 'drill' ? '60s DRILL' : 'TIME';
             }
 
-            document.getElementById('tel-alt').textContent = `${Math.max(0, playerDrone.position.y).toFixed(2)}m`;
+            if (hudCache.clockText !== clockText) {
+                hudCache.clockText = clockText;
+                hudEls.matchClock.textContent = clockText;
+            }
+            if (hudCache.clockLabel !== clockLabel) {
+                hudCache.clockLabel = clockLabel;
+                hudEls.clockLabel.textContent = clockLabel;
+            }
 
-            document.getElementById('bar-m1').style.width = `${Math.round(playerDrone.motorOutputs[0] * 100)}%`;
-            document.getElementById('bar-m2').style.width = `${Math.round(playerDrone.motorOutputs[1] * 100)}%`;
-            document.getElementById('bar-m3').style.width = `${Math.round(playerDrone.motorOutputs[2] * 100)}%`;
-            document.getElementById('bar-m4').style.width = `${Math.round(playerDrone.motorOutputs[3] * 100)}%`;
+            const altText = `${Math.max(0, playerDrone.position.y).toFixed(2)}m`;
+            if (hudCache.altText !== altText) {
+                hudCache.altText = altText;
+                hudEls.telAlt.textContent = altText;
+            }
 
-            const badge = document.getElementById('striker-badge');
-            const hint = document.getElementById('striker-hint');
+            if (simConfig.radioVisible) {
+                const m1 = Math.round(playerDrone.motorOutputs[0] * 100);
+                const m2 = Math.round(playerDrone.motorOutputs[1] * 100);
+                const m3 = Math.round(playerDrone.motorOutputs[2] * 100);
+                const m4 = Math.round(playerDrone.motorOutputs[3] * 100);
+                if (hudCache.m1 !== m1) { hudCache.m1 = m1; hudEls.barM1.style.width = `${m1}%`; }
+                if (hudCache.m2 !== m2) { hudCache.m2 = m2; hudEls.barM2.style.width = `${m2}%`; }
+                if (hudCache.m3 !== m3) { hudCache.m3 = m3; hudEls.barM3.style.width = `${m3}%`; }
+                if (hudCache.m4 !== m4) { hudCache.m4 = m4; hudEls.barM4.style.width = `${m4}%`; }
+            }
+
             const farGoalColor = getSideTeamColor('far') === 'blue' ? 'Blue Goal' : 'Red Goal';
+            let badgeText, badgeCls, hintText;
 
             if (simConfig.matchEnded) {
-                badge.textContent = 'TIME UP';
-                badge.className = 'px-1.5 py-0.2 rounded bg-rose-500/20 border border-rose-400/50 text-rose-300 font-mono-tech font-bold shrink-0';
-                hint.textContent = 'Set concluded — click PLAY NEW SET or RESTART';
+                badgeText = 'TIME UP';
+                badgeCls = 'px-1.5 py-0.2 rounded bg-rose-500/20 border border-rose-400/50 text-rose-300 font-mono-tech font-bold shrink-0';
+                hintText = 'Set concluded — click PLAY NEW SET or RESTART';
             } else if (!simConfig.matchStarted) {
-                badge.textContent = 'GROUNDED';
-                badge.className = 'px-1.5 py-0.2 rounded bg-amber-500/20 border border-amber-400/50 text-amber-300 font-mono-tech font-bold shrink-0';
-                hint.textContent = 'Move any stick or press START to launch';
+                badgeText = 'GROUNDED';
+                badgeCls = 'px-1.5 py-0.2 rounded bg-amber-500/20 border border-amber-400/50 text-amber-300 font-mono-tech font-bold shrink-0';
+                hintText = 'Move any stick or press START to launch';
             } else if (playerDrone.role !== 'striker') {
-                badge.textContent = `${playerDrone.role.toUpperCase()} ACTIVE`;
-                badge.className = 'px-1.5 py-0.2 rounded bg-sky-500/20 border border-sky-400/50 text-sky-300 font-mono-tech font-bold shrink-0';
-                hint.textContent = `Supporting ${simConfig.playerTeam.toUpperCase()} Striker`;
+                badgeText = `${playerDrone.role.toUpperCase()} ACTIVE`;
+                badgeCls = 'px-1.5 py-0.2 rounded bg-sky-500/20 border border-sky-400/50 text-sky-300 font-mono-tech font-bold shrink-0';
+                hintText = `Supporting ${simConfig.playerTeam.toUpperCase()} Striker`;
             } else if (playerDrone.strikerArmed || simConfig.rearmRule === 'continuous') {
-                badge.textContent = 'STRIKER ARMED';
-                badge.className = 'px-1.5 py-0.2 rounded bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-mono-tech font-bold shrink-0';
-                hint.textContent = simConfig.mode === 'drill'
+                badgeText = 'STRIKER ARMED';
+                badgeCls = 'px-1.5 py-0.2 rounded bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-mono-tech font-bold shrink-0';
+                hintText = simConfig.mode === 'drill'
                     ? `60s Drill: Beat AI Keeper & pass through ${farGoalColor}`
                     : `Pass front-to-back through ${farGoalColor}`;
             } else {
-                badge.textContent = 'RE-ARM AT MIDFIELD';
-                badge.className = 'px-1.5 py-0.2 rounded bg-amber-500/20 border border-amber-400/50 text-amber-300 font-mono-tech font-bold shrink-0';
-                hint.textContent = 'Cross midfield (Z = 0m) to re-arm Striker';
+                badgeText = 'RE-ARM AT MIDFIELD';
+                badgeCls = 'px-1.5 py-0.2 rounded bg-amber-500/20 border border-amber-400/50 text-amber-300 font-mono-tech font-bold shrink-0';
+                hintText = 'Cross midfield (Z = 0m) to re-arm Striker';
+            }
+
+            const badgeKey = `${badgeText}|${hintText}`;
+            if (hudCache.badgeKey !== badgeKey) {
+                hudCache.badgeKey = badgeKey;
+                hudEls.strikerBadge.textContent = badgeText;
+                hudEls.strikerBadge.className = badgeCls;
+                hudEls.strikerHint.textContent = hintText;
             }
         }
 
@@ -3900,7 +4008,8 @@
             camera.aspect = w / h;
             camera.updateProjectionMatrix();
             renderer.setSize(w, h, false);
-            updateGimbalVisuals();
+            refreshGimbalMetrics();
+            updateGimbalVisuals(true);
         }
 
         window.addEventListener('resize', handleResize);
@@ -3909,6 +4018,7 @@
 
         let lastFrameTime = performance.now();
         let simElapsedSec = 0;
+        let hudThrottleAccum = 0;
 
         function animate(now) {
             requestAnimationFrame(animate);
@@ -3922,7 +4032,13 @@
             stepPhysics(dt, simElapsedSec);
             updateGimbalVisuals();
             updateCamera(rawDt);
-            updateHUD();
+
+            hudThrottleAccum += rawDt;
+            if (hudThrottleAccum >= 0.05) {
+                hudThrottleAccum = 0;
+                updateHUD();
+            }
+
             renderer.render(scene, camera);
         }
 
